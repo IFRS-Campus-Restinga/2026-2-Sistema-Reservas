@@ -14,7 +14,10 @@ const formularioInicial = {
     tipo: 'CONVENCIONAL',
     equipamentos: [], // IDs dos equipamentos cadastrados em Administração > Cadastros
     bloco: '', // ID do bloco
+    setor: undefined,
 };
+
+const SETOR_PADRAO = 'Ensino';
 
 function AreaModal({
     aberto,
@@ -29,6 +32,8 @@ function AreaModal({
     const { itens: equipamentosDisponiveis, carregando: carregandoEquipamentos } = useListaPaginada(
         '/api/equipamentos-area/', { page_size: 100 }, aberto,
     );
+    const { itens: setores } = useListaPaginada('/api/setores/', { page_size: 100 }, aberto && !area);
+    const setorSelecionado = formulario.setor ?? setores.find((setor) => setor.nome === SETOR_PADRAO)?.id ?? '';
 
     useEffect(() => {
         if (area) {
@@ -41,6 +46,7 @@ function AreaModal({
                 tipo: area.tipo || 'CONVENCIONAL',
                 equipamentos: area.equipamentos || [],
                 bloco: typeof area.bloco === 'object' ? area.bloco?.id || '' : area.bloco || '',
+                setor: area.setor ?? '',
             });
         } else {
             setFormulario(formularioInicial);
@@ -94,7 +100,8 @@ function AreaModal({
             await aoSalvar({
                 ...formulario,
                 capacidade: Number(formulario.capacidade),
-                bloco: Number(formulario.bloco)
+                bloco: Number(formulario.bloco),
+                setor: formulario.setor === undefined ? undefined : Number(formulario.setor) || null,
             });
         } catch (erro) {
             const errosApi = erro.response?.data;
@@ -261,6 +268,17 @@ function AreaModal({
                         </div>
                         {mensagemErro('disponibilidade')}
                     </div>
+                </div>
+
+                <div className={styles.campo}>
+                    <label htmlFor="setor">
+                        Setor responsável
+                    </label>
+                    <SelectRemoto id="setor" url="/api/setores/" ativo={aberto}
+                        filtros={{ page_size: 100 }} mostrarBusca={false}
+                        ariaLabel="Setor responsável" rotuloTodos="Sem setor" valor={setorSelecionado}
+                        aoAlterar={(valor) => alterarCampo({ target: { name: 'setor', value: valor } })} />
+                    {mensagemErro('setor')}
                 </div>
 
                 <div className={styles.campo}>

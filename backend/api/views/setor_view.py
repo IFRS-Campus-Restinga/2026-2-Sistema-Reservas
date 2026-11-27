@@ -55,9 +55,15 @@ class SetorDetailView(APIView):
 
     def delete(self, request, pk):
         setor = get_object_or_404(Setor, pk=pk)
-        if setor.administradores.exists():
+        em_uso = (
+            setor.administradores.exists()
+            or setor.tipos_recurso.exists()
+            or setor.areas.exists()
+            or setor.veiculos.exists()
+        )
+        if em_uso:
             return Response(
-                {'detail': 'Este setor tem administradores vinculados. Mude o setor deles antes de excluir.'},
+                {'detail': 'Este setor está em uso por administradores, tipos de recurso, áreas ou veículos. Troque o setor deles antes de excluir.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():

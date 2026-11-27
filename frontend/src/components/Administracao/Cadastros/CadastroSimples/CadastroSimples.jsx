@@ -18,7 +18,7 @@ import styles from './CadastroSimples.module.css';
  * Props:
  * - url: endpoint de listagem/cadastro (ex.: '/api/tipos-recurso/')
  * - titulo: nome no singular, usado no modal (ex.: 'tipo de recurso')
- * - campos: campos do formulário — { nome, rotulo, tipo: 'texto' | 'select' | 'remoto', opcoes, url, obrigatorio, maxLength, placeholder }
+ * - campos: campos do formulário — { nome, rotulo, tipo: 'texto' | 'select' | 'remoto', opcoes, url, rotuloVazio, obrigatorio, maxLength, placeholder }
  * - colunas: colunas da tabela (mesmo formato do TabelaAdmin, sem a coluna de ações)
  * - servico: { criar(dados), atualizar(id, dados), excluir(id) }
  * - descreverItem: (item) => texto usado na confirmação de exclusão
