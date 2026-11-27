@@ -18,6 +18,7 @@ from api.services.auditoria import foto, registrar_auditoria
 from api.services.termo_service import analisar_termo
 from api.services.notificacao_service import criar_notificacao_cancelamento, criar_notificacao_confirmacao
 from api.services.termo_service import reserva_exige_termo
+from api.services.setor_reserva_service import filtrar_pelo_setor_do_admin
 
 def _entidade_reserva(reserva):
     if getattr(reserva, "reservaarea", None) is not None:
@@ -33,7 +34,7 @@ class ReservasPendentesListView(APIView):
 
     def get(self, request):
         reservas = (
-            Reserva.objects
+            filtrar_pelo_setor_do_admin(Reserva.objects.all(), request.user)
             .filter(status=StatusReserva.PENDENTE)
             .select_related(
                 "usuario",
