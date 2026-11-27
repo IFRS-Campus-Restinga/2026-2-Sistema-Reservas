@@ -14,7 +14,7 @@ USUARIOS_DEMONSTRACAO = {
         'email': 'helena.duarte@ifrs.edu.br',
         'access_profile': 'servidor',
         'admin': True,
-        'descricao': 'Administradora principal',
+        'descricao': 'Administradora geral',
     },
     'admin-2': {
         'id': uuid.UUID('00000000-0000-4000-8000-000000000005'),
@@ -22,7 +22,8 @@ USUARIOS_DEMONSTRACAO = {
         'email': 'otavio.ramos@ifrs.edu.br',
         'access_profile': 'servidor',
         'admin': True,
-        'descricao': 'Segundo administrador',
+        'setor': 'Infraestrutura',
+        'descricao': 'Administrador da Infraestrutura',
     },
     'servidor': {
         'id': uuid.UUID('00000000-0000-4000-8000-000000000002'),
@@ -97,6 +98,6 @@ def garantir_usuario_demonstracao(perfil):
         'is_active': True,
     }
     if dados.get('admin'):
-        autorizar_administrador(dados['email'])
+        autorizar_administrador(dados['email'], dados.get('setor'))
     papel = mapear_papel(dados['access_profile'], dados['email'])
     return HubUser.objects.sincronizar(dados['id'], dados_hub, papel)

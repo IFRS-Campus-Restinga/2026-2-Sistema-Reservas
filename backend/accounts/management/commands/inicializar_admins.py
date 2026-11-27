@@ -13,5 +13,5 @@ class Command(BaseCommand):
         arquivo = settings.BASE_DIR / 'scripts' / 'administradores.json'
         administradores = json.loads(arquivo.read_text(encoding='utf-8'))
         for administrador in administradores:
-            autorizar_administrador(administrador['email'])
+            autorizar_administrador(administrador['email'], administrador.get('setor'))
         self.stdout.write(self.style.SUCCESS(f'{len(administradores)} administrador(es) cadastrado(s).'))

@@ -1,4 +1,5 @@
 from accounts.enumerations import Papel
+from accounts.models import Setor
 from api.enumerations.auditoria_enumerations import EntidadeAuditoria
 from api.models.area_model import Area
 from api.models.bloco_model import Bloco
@@ -29,6 +30,7 @@ ENTIDADE_POR_MODEL = {
     CategoriaRecurso: EntidadeAuditoria.CATEGORIA_RECURSO,
     Area: EntidadeAuditoria.AREA,
     EquipamentoArea: EntidadeAuditoria.EQUIPAMENTO_AREA,
+    Setor: EntidadeAuditoria.SETOR,
     Bloco: EntidadeAuditoria.BLOCO,
     Veiculo: EntidadeAuditoria.VEICULO,
 }

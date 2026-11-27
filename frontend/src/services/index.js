@@ -39,6 +39,11 @@ export {
     excluirEquipamentoArea,
 } from './equipamentosArea';
 export {
+    criarSetor,
+    atualizarSetor,
+    excluirSetor,
+} from './setores';
+export {
     buscarAreas,
     buscarArea,
     criarArea,

@@ -17,6 +17,7 @@ BUSCA = {
     'tiporecurso': ('descricao',),
     'categoriarecurso': ('nome',),
     'equipamentoarea': ('nome',),
+    'setor': ('nome',),
     'grupo': ('nome',),
     'membrogrupo': ('usuario__nome', 'usuario__email'),
     'reserva': ('nome', 'usuario__nome', 'usuario__email',
