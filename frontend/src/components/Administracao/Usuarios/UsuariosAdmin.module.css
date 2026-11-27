@@ -1,0 +1,55 @@
+.usuarios {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.inativos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.inativos input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cor-marca);
+}
+
+.situacao {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #f3f4f6;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.situacao[data-ativo='true'] {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.ver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9ca3af;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ver:hover {
+  background-color: var(--cor-marca-clara);
+  color: var(--cor-marca);
+}

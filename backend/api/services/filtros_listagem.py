@@ -18,6 +18,7 @@ BUSCA = {
     'categoriarecurso': ('nome',),
     'equipamentoarea': ('nome',),
     'setor': ('nome',),
+    'hubuser': ('nome', 'email'),
     'grupo': ('nome',),
     'membrogrupo': ('usuario__nome', 'usuario__email'),
     'reserva': ('nome', 'usuario__nome', 'usuario__email',
@@ -29,6 +30,7 @@ BUSCA = {
 FILTROS = {
     'area': {'bloco': 'bloco_id', 'capacidade': 'capacidade__gte', 'status': 'status'},
     'veiculo': {'status': 'status'},
+    'hubuser': {'papel': 'papel'},
     'recursogeral': {'tipo_recurso': 'tipo_recurso_id', 'status': 'status', 'tipo_prazo': 'tipo_prazo'},
     'tiporecurso': {'categoria': 'categoria_id'},
     'notificacao': {'lida': 'lida'},
