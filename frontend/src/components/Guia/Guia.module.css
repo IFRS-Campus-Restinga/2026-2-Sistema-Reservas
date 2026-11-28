@@ -1,0 +1,149 @@
+/* Camada invisível na tela toda: impede clicar em qualquer coisa fora do balão
+   enquanto o guia está aberto. Fica abaixo do recorte e do balão. */
+.bloqueio {
+  position: fixed;
+  inset: 0;
+  z-index: 1074;
+  cursor: default;
+}
+
+/* Recorte em volta do elemento do passo: a sombra gigante escurece o resto da tela.
+   Fica abaixo do balão (z-index 1080); os cliques ficam com a camada de bloqueio. */
+.recorte {
+  position: fixed;
+  z-index: 1075;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 3px var(--cor-marca),
+    0 0 0 9999px rgba(17, 24, 39, 0.55);
+  pointer-events: none;
+  transition: top 200ms ease, left 200ms ease, width 200ms ease, height 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recorte {
+    transition: none;
+  }
+}
+
+.balao {
+  max-width: 300px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  font-family: inherit;
+  z-index: 1080;
+}
+
+.corpo {
+  padding: 14px 16px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.contador {
+  color: var(--cor-marca-escura);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fechar {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #9ca3af;
+}
+
+.fechar:hover,
+.fechar:focus-visible {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+.titulo {
+  margin: 0 0 4px;
+  color: #1f2937;
+  font-family: var(--fonte-titulo);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.texto {
+  margin: 0;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.navegacao {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pular {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6b7280;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.pular:hover,
+.pular:focus-visible {
+  color: #374151;
+}
+
+/* Botão "?" do cabeçalho: mesmo visual do sino de notificações. */
+.botaoIcone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #6c757d;
+}
+
+.botaoIcone:hover,
+.botaoIcone:focus-visible {
+  background-color: #f3f4f6;
+}
+
+/* Botão com texto, usado dentro dos modais. */
+.botaoTexto {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cor-marca-escura);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.botaoTexto:hover,
+.botaoTexto:focus-visible {
+  text-decoration: underline;
+}

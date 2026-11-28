@@ -17,4 +17,5 @@ def quem_sou_eu(request):
         'permissoes': permissoes_do_usuario(usuario),
         'autorizacoes': resumo_autorizacoes(usuario),
         'modo_demonstracao': settings.MODO_DEMONSTRACAO,
+        'guias_vistos': usuario.guias_vistos,
     })
