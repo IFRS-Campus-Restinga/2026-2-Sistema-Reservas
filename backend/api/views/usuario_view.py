@@ -6,12 +6,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.enumerations import Papel
-from accounts.models import AdministradorAutorizado, HubUser
+from accounts.models import AdministradorAutorizado, HubUser, Setor
+from accounts.services.administrador_service import autorizar_administrador, remover_administrador
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.models.membro_grupo_model import MembroGrupo
-from api.permissions.regras_comuns import SomenteAdmin
+from api.permissions.regras_comuns import SomenteAdmin, SomenteAdminMaster
 from api.serializers.usuario_serializer import GrupoDoUsuarioSerializer, UsuarioSerializer
 from api.services.auditoria import foto, registrar_auditoria
+from api.validators.administrador_validator import validar_alteracao_de_administrador
 from .view_helpers import listar
 
 
@@ -53,3 +55,40 @@ class UsuarioGruposView(APIView):
                 registrar_auditoria(request.user, AcaoAuditoria.EXCLUIR, membro, antes=foto(membro))
                 membro.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class UsuarioAdministradorView(APIView):
+    permission_classes = [SomenteAdminMaster]
+
+    def carregar(self, pk):
+        usuario = get_object_or_404(HubUser, pk=pk)
+        administrador = AdministradorAutorizado.objects.filter(email__iexact=usuario.email).first()
+        validar_alteracao_de_administrador(usuario, administrador)
+        return usuario, administrador
+
+    def put(self, request, pk):
+        usuario, administrador = self.carregar(pk)
+        setor_id = request.data.get('setor')
+        setor = get_object_or_404(Setor, pk=setor_id) if setor_id else None
+        antes = foto(administrador) if administrador else None
+        with transaction.atomic():
+            administrador = autorizar_administrador(usuario.email, setor)
+            registrar_auditoria(
+                request.user, AcaoAuditoria.EDITAR if antes else AcaoAuditoria.CRIAR, administrador,
+                antes=antes, depois=foto(administrador), descricao=f'Administrador {usuario.nome or usuario.email}',
+            )
+        usuario.refresh_from_db()
+        return Response(UsuarioSerializer(usuario).data)
+
+    def delete(self, request, pk):
+        usuario, administrador = self.carregar(pk)
+        if administrador is None:
+            raise ValidationError({'detail': 'Este usuário não é administrador.'})
+        with transaction.atomic():
+            registrar_auditoria(
+                request.user, AcaoAuditoria.EXCLUIR, administrador,
+                antes=foto(administrador), descricao=f'Administrador {usuario.nome or usuario.email}',
+            )
+            remover_administrador(usuario)
+        usuario.refresh_from_db()
+        return Response(UsuarioSerializer(usuario).data)

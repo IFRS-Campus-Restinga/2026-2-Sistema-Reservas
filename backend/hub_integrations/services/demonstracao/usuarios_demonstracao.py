@@ -2,7 +2,7 @@ import uuid
 
 from accounts.enumerations import Papel
 from accounts.models import HubUser
-from accounts.services.administrador_service import autorizar_administrador
+from accounts.services.administrador_service import autorizar_administrador, buscar_setor
 from hub_integrations.services.mapeamento_papel import mapear_papel
 
 PERFIL_DEMONSTRACAO_PADRAO = 'admin'
@@ -14,7 +14,8 @@ USUARIOS_DEMONSTRACAO = {
         'email': 'helena.duarte@ifrs.edu.br',
         'access_profile': 'servidor',
         'admin': True,
-        'descricao': 'Administradora geral',
+        'master': True,
+        'descricao': 'Administradora geral (master)',
     },
     'admin-2': {
         'id': uuid.UUID('00000000-0000-4000-8000-000000000005'),
@@ -98,6 +99,6 @@ def garantir_usuario_demonstracao(perfil):
         'is_active': True,
     }
     if dados.get('admin'):
-        autorizar_administrador(dados['email'], dados.get('setor'))
+        autorizar_administrador(dados['email'], buscar_setor(dados.get('setor')), dados.get('master', False))
     papel = mapear_papel(dados['access_profile'], dados['email'])
     return HubUser.objects.sincronizar(dados['id'], dados_hub, papel)

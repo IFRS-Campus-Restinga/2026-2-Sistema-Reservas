@@ -5,6 +5,8 @@ import { TIPO_RECURSO_RESERVAVEL } from './tipoRecursoReservavel';
 
 export const ehAdministrador = (usuario) => Boolean(usuario?.permissoes?.administrador);
 
+export const ehAdministradorMaster = (usuario) => Boolean(usuario?.permissoes?.administrador_master);
+
 export const podeCriarGrupo = (usuario, tipoMembro) =>
   Boolean(usuario?.permissoes?.criar_grupos_de?.includes(tipoMembro));
 

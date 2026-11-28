@@ -70,7 +70,8 @@
   gap: 12px;
 }
 
-.cabecalhoGrupos h3 {
+.cabecalhoGrupos h3,
+.tituloSecao {
   margin: 0;
   color: #1f2937;
   font-size: 15px;

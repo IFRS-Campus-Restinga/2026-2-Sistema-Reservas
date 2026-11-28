@@ -38,7 +38,7 @@ export {
     atualizarEquipamentoArea,
     excluirEquipamentoArea,
 } from './equipamentosArea';
-export { removerUsuarioDosGrupos } from './usuarios';
+export { definirAdministrador, removerAdministrador, removerUsuarioDosGrupos } from './usuarios';
 export {
     criarSetor,
     atualizarSetor,

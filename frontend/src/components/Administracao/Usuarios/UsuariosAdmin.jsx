@@ -22,7 +22,7 @@ function UsuariosAdmin() {
     const [incluirInativos, setIncluirInativos] = useState(false);
     const [usuarioAberto, setUsuarioAberto] = useState(null);
 
-    const { itens: usuarios, carregando, erro, paginacao } = useListaPaginada('/api/usuarios/', {
+    const { itens: usuarios, carregando, erro, paginacao, recarregar } = useListaPaginada('/api/usuarios/', {
         busca,
         papel: filtroPapel,
         setor: filtroSetor,
@@ -111,7 +111,13 @@ function UsuariosAdmin() {
 
             <Paginacao {...paginacao} />
 
-            {usuarioAberto && <UsuarioModal usuario={usuarioAberto} aoFechar={() => setUsuarioAberto(null)} />}
+            {usuarioAberto && (
+                <UsuarioModal
+                    usuario={usuarioAberto}
+                    aoFechar={() => setUsuarioAberto(null)}
+                    aoAlterar={(atualizado) => { setUsuarioAberto(atualizado); recarregar(); }}
+                />
+            )}
         </div>
     );
 }

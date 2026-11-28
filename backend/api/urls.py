@@ -5,7 +5,7 @@ from api.views.tipo_recurso_view import TipoRecursoCreateView, TipoRecursoDetail
 from api.views.categoria_recurso_view import CategoriaRecursoListCreateView, CategoriaRecursoDetailView
 from api.views.equipamento_area_view import EquipamentoAreaListCreateView, EquipamentoAreaDetailView
 from api.views.setor_view import SetorListCreateView, SetorDetailView
-from api.views.usuario_view import UsuarioGruposView, UsuarioListView
+from api.views.usuario_view import UsuarioAdministradorView, UsuarioGruposView, UsuarioListView
 from api.views.bloco_view import BlocoListCreateView, BlocoDetailView
 from api.views.area_view import AreaDetailView, AreaListCreateView
 from api.views.grupo_view import (
@@ -74,6 +74,7 @@ urlpatterns = [
     path('setores/<int:pk>/', SetorDetailView.as_view(), name='setor-detail'),
     path('usuarios/', UsuarioListView.as_view(), name='usuario-list'),
     path('usuarios/<uuid:pk>/grupos/', UsuarioGruposView.as_view(), name='usuario-grupos'),
+    path('usuarios/<uuid:pk>/administrador/', UsuarioAdministradorView.as_view(), name='usuario-administrador'),
     path('blocos/', BlocoListCreateView.as_view(), name='bloco-list-create'),
     path('blocos/<int:pk>/', BlocoDetailView.as_view(), name='bloco-detail'),
     path('areas/', AreaListCreateView.as_view(), name='area-list-create'),
