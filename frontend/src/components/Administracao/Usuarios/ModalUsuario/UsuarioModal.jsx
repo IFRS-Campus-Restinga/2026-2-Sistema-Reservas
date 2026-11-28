@@ -1,5 +1,6 @@
 import Modal from '../../Modal/Modal';
 import Botao from '../../../Botao/Botao';
+import GruposUsuario from './GruposUsuario';
 import { PAPEL_USUARIO_LABEL } from '../../../../utils/usuario';
 import { formatarDataHoraAuditoria } from '../../../../utils/auditoria';
 import styles from './UsuarioModal.module.css';
@@ -18,6 +19,7 @@ function UsuarioModal({ usuario, aoFechar }) {
             aberto
             titulo="Usuário"
             aoFechar={aoFechar}
+            variante="largo"
             rodape={<Botao titulo="Fechar" aoClicar={aoFechar} />}
         >
             <div className={styles.usuario}>
@@ -34,6 +36,8 @@ function UsuarioModal({ usuario, aoFechar }) {
                         </div>
                     ))}
                 </dl>
+
+                <GruposUsuario usuario={usuario} />
             </div>
         </Modal>
     );
