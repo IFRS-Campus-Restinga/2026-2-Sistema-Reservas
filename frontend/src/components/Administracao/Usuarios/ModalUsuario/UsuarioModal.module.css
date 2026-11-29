@@ -1,0 +1,167 @@
+.usuario {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.identificacao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.identificacao strong {
+  color: #1f2937;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.identificacao span {
+  color: #6b7280;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.informacoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.informacoes div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.informacoes dt {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.informacoes dd {
+  margin: 0;
+  color: #1f2937;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .informacoes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.cabecalhoGrupos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cabecalhoGrupos h3,
+.tituloSecao {
+  margin: 0;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.removerTodos {
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.removerTodos:hover {
+  text-decoration: underline;
+}
+
+.semGrupos {
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.grupo span {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+.remover {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9ca3af;
+}
+
+.remover:hover {
+  background-color: #fef2f2;
+  color: #ef4444;
+}
+
+.adicionar input,
+.adicionar select {
+  height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #374151;
+  font-size: 13px;
+}
+
+.adicionar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adicionar select {
+  flex: 1;
+  min-width: 180px;
+}
+
+.botaoAdicionar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: var(--cor-marca);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.botaoAdicionar:hover:not(:disabled) {
+  background-color: var(--cor-marca-escura);
+}
+
+.botaoAdicionar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

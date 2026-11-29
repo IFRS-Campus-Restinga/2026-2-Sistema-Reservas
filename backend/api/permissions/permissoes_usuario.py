@@ -1,3 +1,4 @@
+from accounts.services.administrador_service import e_master
 from api.models.reserva_model import Reserva
 from .grupo_permissions import tipos_grupo_que_pode_criar
 from .regras_comuns import usuario_e_admin
@@ -12,6 +13,7 @@ def permissoes_do_usuario(usuario):
     )
     return {
         'administrador': usuario_e_admin(usuario),
+        'administrador_master': bool(getattr(usuario, 'email', None)) and e_master(usuario),
         'criar_grupos_de': tipos_grupo_que_pode_criar(usuario),
         'reservar_sem_grupo': list(tipos_reserva_livre(usuario)),
         'possui_reservas': possui_reservas,

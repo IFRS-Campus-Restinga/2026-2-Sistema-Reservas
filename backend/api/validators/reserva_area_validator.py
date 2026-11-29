@@ -1,6 +1,7 @@
 from datetime import datetime
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from api.enumerations import StatusReserva
+from accounts.enumerations import Papel
+from api.enumerations import StatusReserva, TipoReserva
 from api.enumerations.area_enumerations.area_enums import StatusRecurso
 from api.enumerations.tipo_recurso_reservavel import TipoRecursoReservavel
 from api.models.reserva_area_model import ReservaArea
@@ -17,6 +18,26 @@ def validar_autorizacao(usuario, dados):
         raise PermissionDenied(
             "Você não tem autorização para reservar essa área nesse período."
         )
+
+
+def validar_reserva_externa(dados):
+    if "tipo_reserva" not in dados:
+        return
+    if dados["tipo_reserva"] != TipoReserva.EXTERNA:
+        dados["acompanhante"] = None
+        dados["visitante"] = ""
+        return
+    erros = {}
+    acompanhante = dados.get("acompanhante")
+    if acompanhante is None:
+        erros["acompanhante"] = "Informe o servidor que vai acompanhar o visitante."
+    elif not acompanhante.is_active or acompanhante.papel not in (Papel.SERVIDOR, Papel.ADMIN):
+        erros["acompanhante"] = "O acompanhante deve ser um servidor ativo."
+    dados["visitante"] = (dados.get("visitante") or "").strip()
+    if not dados["visitante"]:
+        erros["visitante"] = "Informe o visitante ou a instituição."
+    if erros:
+        raise ValidationError(erros)
 
 
 def validar_area_ativa(area):

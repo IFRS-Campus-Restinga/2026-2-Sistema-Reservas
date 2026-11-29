@@ -100,6 +100,11 @@ function AreasAdministracao() {
             renderizar: (area) => `${area.capacidade} pessoas`,
         },
         {
+            chave: 'setor',
+            titulo: 'Setor',
+            renderizar: (area) => area.setor_nome ?? 'Sem setor',
+        },
+        {
             chave: 'tipo',
             titulo: 'Tipo',
             renderizar: (area) => TIPO_AREA_LABEL[area.tipo] || area.tipo,
