@@ -59,6 +59,7 @@ class ModalidadeRecorrencia:
     apos_edicao: Callable = lambda reserva, dados: None
     campos_criacao: dict = field(default_factory=dict)
     margem_entre_ocorrencias: timedelta | None = None
+    validar_conjunto: Callable | None = None
     status_alteraveis: tuple = (StatusReserva.PENDENTE, StatusReserva.CONFIRMADA)
 
 
@@ -150,9 +151,15 @@ def _validar_ocorrencia_recurso_geral(ator, dados, reserva=None, excluir_ids=())
             dados["data"],
             dados.get("data_devolucao_prevista") or dados["data"],
         )
-    validador_recurso.validar_disponibilidade(
-        dados, excluir_reserva=reserva.pk if reserva is not None else None
-    )
+    ignoradas = set(excluir_ids)
+    if reserva is not None:
+        ignoradas.add(reserva.pk)
+    validador_recurso.validar_disponibilidade(dados, excluir_reserva=ignoradas)
+
+
+def _validar_conjunto_recurso_geral(dados, aceitas, excluir_ids):
+    validador_recurso.validar_disponibilidade_conjunta(dados, aceitas, excluir_ids)
+
 
 RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     modelo=ReservaRecursoGeral,
@@ -173,6 +180,7 @@ RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     apos_edicao=invalidar_termo_apos_edicao,
     campos_criacao={"status": StatusReserva.CONFIRMADA},
     status_alteraveis=(StatusReserva.PENDENTE, StatusReserva.CONFIRMADA, StatusReserva.AGUARDANDO_TERMO),
+    validar_conjunto=_validar_conjunto_recurso_geral,
 )
 
 
@@ -304,10 +312,14 @@ def _mensagem_erro(erro):
 
 def _conflitos_ocorrencias(modalidade, ator, ocorrencias, excluir_ids=()):
     conflitos = []
+    aceitas = []
 
     for dados, reserva in ocorrencias:
         try:
             modalidade.validar_ocorrencia(ator, dados, reserva, excluir_ids)
+            if modalidade.validar_conjunto is not None:
+                modalidade.validar_conjunto(dados, aceitas, excluir_ids)
+            aceitas.append(dados)
         except (PermissionDenied, ValidationError) as erro:
             conflitos.append((dados["data"], _mensagem_erro(erro)))
 
