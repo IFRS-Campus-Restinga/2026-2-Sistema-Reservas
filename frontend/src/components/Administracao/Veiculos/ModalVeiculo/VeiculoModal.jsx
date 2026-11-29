@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Modal from '../../Modal/Modal';
 import AlertBanner from '../../../AlertBanner/AlertBanner';
+import SelectRemoto from '../../../SelectRemoto/SelectRemoto';
+import useListaPaginada from '../../../../hooks/useListaPaginada';
 import styles from './VeiculoModal.module.css';
 
 const formularioInicial = {
@@ -14,7 +16,10 @@ const formularioInicial = {
     quilometragem: '',
     observacao: '',
     status: 'ATIVO',
+    setor: undefined,
 };
+
+const SETOR_PADRAO = 'Infraestrutura';
 
 function VeiculoModal({
     aberto,
@@ -26,6 +31,8 @@ function VeiculoModal({
     const [formulario, setFormulario] = useState(formularioInicial);
     const [salvando, setSalvando] = useState(false);
     const [erros, setErros] = useState({});
+    const { itens: setores } = useListaPaginada('/api/setores/', { page_size: 100 }, aberto && !veiculo);
+    const setorSelecionado = formulario.setor ?? setores.find((setor) => setor.nome === SETOR_PADRAO)?.id ?? '';
 
     useEffect(() => {
         if (veiculo) {
@@ -40,6 +47,7 @@ function VeiculoModal({
                 quilometragem: veiculo.quilometragem || 0,
                 observacao: veiculo.observacao || '',
                 status: veiculo.status || 'ATIVO',
+                setor: veiculo.setor ?? '',
             });
         } else {
             setFormulario(formularioInicial);
@@ -81,6 +89,7 @@ function VeiculoModal({
                 ...formulario,
                 capacidade: Number(formulario.capacidade),
                 quilometragem: Number(formulario.quilometragem),
+                setor: formulario.setor === undefined ? undefined : Number(formulario.setor) || null,
             });
         } catch (erro) {
             const errosApi = erro.response?.data;
@@ -328,6 +337,17 @@ function VeiculoModal({
                         aria-describedby="erro-observacao"
                     />
                     {mensagemErro('observacao')}
+                </div>
+
+                <div className={styles.campo}>
+                    <label htmlFor="setor">
+                        Setor responsável
+                    </label>
+                    <SelectRemoto id="setor" url="/api/setores/" ativo={aberto}
+                        filtros={{ page_size: 100 }} mostrarBusca={false}
+                        ariaLabel="Setor responsável" rotuloTodos="Sem setor" valor={setorSelecionado}
+                        aoAlterar={(valor) => alterarCampo({ target: { name: 'setor', value: valor } })} />
+                    {mensagemErro('setor')}
                 </div>
 
                 <div className={styles.campo}>

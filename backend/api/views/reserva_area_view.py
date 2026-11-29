@@ -42,6 +42,9 @@ CAMPOS_EDICAO = {
     "horario_fim",
     "area",
     "aula",
+    "tipo_reserva",
+    "acompanhante",
+    "visitante",
 }
 
 

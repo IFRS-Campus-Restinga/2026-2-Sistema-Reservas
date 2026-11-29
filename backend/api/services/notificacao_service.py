@@ -2,14 +2,14 @@
 
 from datetime import timedelta
 
-from django.contrib.auth import get_user_model
 from django.utils import timezone
-from api.permissions.regras_comuns import filtro_usuario_admin, usuario_e_admin
+from api.permissions.regras_comuns import usuario_e_admin
 from api.enumerations.status_termo import StatusTermo
 from api.enumerations.tipo_notificacao import TipoNotificacao
 from api.enumerations.tipo_termo import TipoTermo
 from api.models.grupo_model import Grupo
 from api.models.notificacao_model import Notificacao
+from api.services.setor_reserva_service import administradores_responsaveis
 
 DIAS_AVISO_VENCIMENTO_GRUPO = 7
 
@@ -143,14 +143,7 @@ def criar_notificacao_termo_enviado(termo, reenviado=False):
         f'da reserva "{reserva.nome}".'
     )
 
-    Usuario = get_user_model()
-
-    administradores = Usuario.objects.filter(
-        filtro_usuario_admin(),
-        is_active=True,
-    ).distinct()
-
-    for administrador in administradores:
+    for administrador in administradores_responsaveis(reserva):
         _registrar_notificacao(
             administrador,
             reserva,
@@ -202,12 +195,7 @@ def criar_notificacao_termo_operacional_enviado(termo, reenviado=False):
     acao = 'reenviou' if reenviado else 'enviou'
     mensagem = f'{responsavel} {acao} o termo de {nome} da reserva "{reserva.nome}".'
 
-    administradores = get_user_model().objects.filter(
-        filtro_usuario_admin(),
-        is_active=True,
-    ).distinct()
-
-    for administrador in administradores:
+    for administrador in administradores_responsaveis(reserva):
         _registrar_notificacao(administrador, reserva, tipo, titulo, mensagem)
 
 

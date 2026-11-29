@@ -11,7 +11,8 @@ import BuscaUsuario from '../BuscaUsuario/BuscaUsuario';
 import Botao from '../../Botao/Botao';
 import Tooltip from '../../Tooltip/Tooltip';
 import DicaInfo from '../../Tooltip/DicaInfo';
-import { formatarValidadeMembro, formatarVigenciaGrupo, extrairMensagemErro } from '../gruposUtils';
+import CampoValidadeMembro from '../CampoValidadeMembro/CampoValidadeMembro';
+import { formatarVigenciaGrupo, extrairMensagemErro } from '../gruposUtils';
 import AlertBanner from '../../AlertBanner/AlertBanner';
 import styles from './ModalMembros.module.css';
 
@@ -112,18 +113,12 @@ function ModalMembros({ grupo, aoFechar }) {
             chave: 'validade',
             titulo: 'Validade',
             renderizar: (membro) => (
-                <div className={styles.celulaValidade}>
-                    <input
-                        type="date"
-                        className={styles.inputValidade}
-                        defaultValue={membro.data_fim_validade ?? ''}
-                        min={grupo.data_inicio_validade}
-                        max={grupo.data_fim_validade ?? undefined}
-                        onChange={(evento) => handleAlterarValidade(membro, evento)}
-                        aria-label={`Data de validade de ${membro.usuario_nome}`}
-                    />
-                    <span className={styles.dicaValidade}>{formatarValidadeMembro(membro, grupo)}</span>
-                </div>
+                <CampoValidadeMembro
+                    membro={membro}
+                    grupo={grupo}
+                    rotulo={`Data de validade de ${membro.usuario_nome}`}
+                    aoAlterar={(evento) => handleAlterarValidade(membro, evento)}
+                />
             ),
         },
         {

@@ -1,5 +1,6 @@
 from rest_framework import permissions
 from accounts.enumerations import Papel
+from accounts.services.administrador_service import e_master
 from django.db.models import Q
 
 def usuario_e_admin(user):
@@ -33,6 +34,13 @@ class SomenteAdmin(UsuarioAutenticado):
 
     def tem_permissao(self, request, view):
         return usuario_e_admin(request.user)
+
+
+class SomenteAdminMaster(UsuarioAutenticado):
+    message = "Apenas o admin master pode gerenciar administradores."
+
+    def tem_permissao(self, request, view):
+        return e_master(request.user)
 
 
 class LeituraPublica(permissions.BasePermission):
