@@ -1,4 +1,4 @@
-from django.core.validators import MinLengthValidator
+from django.core.validators import MinLengthValidator, MinValueValidator
 from django.db import models
 
 from api.enumerations.area_enumerations.area_enums import StatusRecurso, TipoArea
@@ -20,16 +20,24 @@ class Area(BaseModel):
 
     nome = models.CharField(
         max_length=100,
-        validators=[MinLengthValidator(3)],
+        validators=[MinLengthValidator(1)],
         null=False,
         blank=False,
-        help_text="Nome da área contendo entre 3 e 100 caracteres."
+        help_text="Nome da área contendo entre 1 e 100 caracteres."
     )
     capacidade = models.IntegerField(
         default=20,
         null=False,
         blank=False,
         help_text="Capacidade total de ocupação da área."
+    )
+    metragem = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        help_text="Tamanho da área em metros quadrados."
     )
     caracteristica = models.TextField(
         max_length=300,

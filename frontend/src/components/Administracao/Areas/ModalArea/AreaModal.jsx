@@ -8,6 +8,7 @@ import styles from './AreaModal.module.css';
 const formularioInicial = {
     nome: '',
     capacidade: 10,
+    metragem: '',
     caracteristica: '',
     disponibilidade: true,
     status: 'ATIVO',
@@ -35,6 +36,7 @@ function AreaModal({
             setFormulario({
                 nome: area.nome || '',
                 capacidade: area.capacidade || 10,
+                metragem: area.metragem ?? '',
                 caracteristica: area.caracteristica || '',
                 disponibilidade: area.disponibilidade !== undefined ? area.disponibilidade : true,
                 status: area.status || 'ATIVO',
@@ -94,6 +96,7 @@ function AreaModal({
             await aoSalvar({
                 ...formulario,
                 capacidade: Number(formulario.capacidade),
+                metragem: formulario.metragem === '' ? null : Number(formulario.metragem),
                 bloco: Number(formulario.bloco)
             });
         } catch (erro) {
@@ -164,7 +167,7 @@ function AreaModal({
                             value={formulario.nome}
                             onChange={alterarCampo}
                             placeholder="Ex.: Sala 101"
-                            minLength={3}
+                            minLength={1}
                             maxLength={100}
                             pattern={'.*\\S.*'}
                             aria-invalid={Boolean(erros.nome)}
@@ -247,20 +250,40 @@ function AreaModal({
                     </div>
 
                     <div className={styles.campo}>
-                        <div className={styles.checkboxItem} style={{ marginTop: '24px' }}>
-                            <input
-                                id="disponibilidade"
-                                name="disponibilidade"
-                                type="checkbox"
-                                checked={formulario.disponibilidade}
-                                onChange={alterarCampo}
-                            />
-                            <label htmlFor="disponibilidade">
-                                Disponível para Reserva
-                            </label>
-                        </div>
-                        {mensagemErro('disponibilidade')}
+                        <label htmlFor="metragem">
+                            Metragem (m²)
+                        </label>
+                        <input
+                            id="metragem"
+                            name="metragem"
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="0.01"
+                            value={formulario.metragem}
+                            onChange={alterarCampo}
+                            onKeyDown={(evento) => {
+                                if (['e', 'E', '+', '-'].includes(evento.key)) evento.preventDefault();
+                            }}
+                        />
+                        {mensagemErro('metragem')}
                     </div>
+                </div>
+
+                <div className={styles.campo}>
+                    <div className={styles.checkboxItem}>
+                        <input
+                            id="disponibilidade"
+                            name="disponibilidade"
+                            type="checkbox"
+                            checked={formulario.disponibilidade}
+                            onChange={alterarCampo}
+                        />
+                        <label htmlFor="disponibilidade">
+                            Disponível para Reserva
+                        </label>
+                    </div>
+                    {mensagemErro('disponibilidade')}
                 </div>
 
                 <div className={styles.campo}>
