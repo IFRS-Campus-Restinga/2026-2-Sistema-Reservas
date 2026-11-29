@@ -1,0 +1,151 @@
+/* Mesma largura e espaçamento da página de Notificações. */
+.pagina {
+  width: 100%;
+  padding: 28px 24px;
+}
+
+.container {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.voltar:hover,
+.voltar:focus-visible {
+  color: var(--cor-marca-escura);
+  text-decoration: underline;
+}
+
+.cabecalho {
+  margin-bottom: 14px;
+}
+
+.cabecalho h2 {
+  margin: 0 0 4px;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cabecalho p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.grupo {
+  margin-bottom: 14px;
+  border: 1px solid #d1e7da;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* Colunas: texto | No sistema | E-mail */
+.cabecalhoGrupo,
+.linha {
+  display: grid;
+  grid-template-columns: 1fr 76px 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.cabecalhoGrupo {
+  border-bottom: 1px solid #eef2f0;
+}
+
+.cabecalhoGrupo h3 {
+  margin: 0;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cabecalhoGrupo span {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.linha + .linha {
+  border-top: 1px solid #f3f4f6;
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.texto strong {
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.texto span {
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.alternador {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding-left: 0;
+}
+
+.alternador :global(.form-check-input) {
+  margin-left: 0;
+  cursor: pointer;
+}
+
+.alternador :global(.form-check-input:checked) {
+  background-color: var(--cor-marca);
+  border-color: var(--cor-marca);
+}
+
+.alternador :global(.form-check-input:focus) {
+  border-color: var(--cor-marca);
+  box-shadow: 0 0 0 0.2rem var(--cor-marca-clara);
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+@media (max-width: 576px) {
+  .pagina {
+    padding: 20px 16px;
+  }
+
+  .cabecalhoGrupo,
+  .linha {
+    grid-template-columns: 1fr 56px 48px;
+    gap: 8px;
+    padding: 12px;
+  }
+}

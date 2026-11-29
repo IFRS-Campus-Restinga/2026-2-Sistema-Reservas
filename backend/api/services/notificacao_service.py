@@ -8,6 +8,7 @@ from api.enumerations.tipo_termo import TipoTermo
 from api.models.grupo_model import Grupo
 from api.models.notificacao_model import Notificacao
 from api.services.setor_reserva_service import administradores_responsaveis
+from api.services.preferencia_notificacao_service import recebe_no_sistema
 
 DIAS_AVISO_VENCIMENTO_GRUPO = 7
 
@@ -50,6 +51,9 @@ TIPOS_NOTIFICACAO_TERMO_REJEITADO = (
 
 def criar_notificacao_confirmacao(reserva):
     """Cria a notificação enviada ao dono quando a reserva é confirmada."""
+    if not recebe_no_sistema(reserva.usuario, TipoNotificacao.CONFIRMACAO_RESERVA):
+        return None
+
     notificacao, _ = Notificacao.objects.get_or_create(
         usuario=reserva.usuario,
         reserva=reserva,
@@ -62,6 +66,9 @@ def criar_notificacao_confirmacao(reserva):
     return notificacao
 
 def criar_notificacao_cancelamento(reserva):
+    if not recebe_no_sistema(reserva.usuario, TipoNotificacao.CANCELAMENTO_RESERVA):
+        return None
+
     notificacao, _ = Notificacao.objects.get_or_create(
         usuario=reserva.usuario,
         reserva=reserva,
@@ -109,6 +116,10 @@ def criar_notificacao_alteracao_por_terceiro(reserva, ator):
     )
 
 def _registrar_notificacao(usuario, reserva, tipo, titulo, mensagem):
+    # O usuário (admin ou servidor) pode ter desligado este tipo nas configurações.
+    if not recebe_no_sistema(usuario, tipo):
+        return None
+
     notificacao, _ = Notificacao.objects.update_or_create(
         usuario=usuario,
         reserva=reserva,
@@ -257,7 +268,7 @@ def notificar_grupos_proximos_vencimento(usuario, dias_antecedencia=DIAS_AVISO_V
         tipo=TipoNotificacao.GRUPO_PROXIMO_VENCIMENTO,
     ).exclude(grupo_id__in=ids_grupos_vencendo).delete()
 
-    if not grupos:
+    if not grupos or not recebe_no_sistema(usuario, TipoNotificacao.GRUPO_PROXIMO_VENCIMENTO):
         return []
 
     existentes = {
