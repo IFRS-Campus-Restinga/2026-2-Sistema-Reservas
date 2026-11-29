@@ -1,4 +1,5 @@
 from accounts.enumerations import Papel
+from accounts.models import AdministradorAutorizado, HubUser, Setor
 from api.enumerations.auditoria_enumerations import EntidadeAuditoria
 from api.models.area_model import Area
 from api.models.bloco_model import Bloco
@@ -29,6 +30,8 @@ ENTIDADE_POR_MODEL = {
     CategoriaRecurso: EntidadeAuditoria.CATEGORIA_RECURSO,
     Area: EntidadeAuditoria.AREA,
     EquipamentoArea: EntidadeAuditoria.EQUIPAMENTO_AREA,
+    Setor: EntidadeAuditoria.SETOR,
+    AdministradorAutorizado: EntidadeAuditoria.ADMINISTRADOR,
     Bloco: EntidadeAuditoria.BLOCO,
     Veiculo: EntidadeAuditoria.VEICULO,
 }
@@ -57,6 +60,8 @@ def _dono(objeto):
 def _usuario_afetado(objeto):
     if isinstance(objeto, MembroGrupo):
         return objeto.usuario
+    if isinstance(objeto, AdministradorAutorizado):
+        return HubUser.objects.filter(email__iexact=objeto.email).first()
     return _dono(objeto)
 
 

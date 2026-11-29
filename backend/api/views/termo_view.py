@@ -16,6 +16,7 @@ from api.permissions.regras_comuns import SomenteAdministrador
 from api.serializers.termo_serializer import AnaliseTermoSerializer
 from api.serializers.reserva_serializer import ReservaSerializer
 from api.services.filtros_listagem import ids_do_parametro
+from api.services.setor_reserva_service import filtrar_pelo_setor_do_admin
 from api.services.termo_service import (
     ABERTAS, analisar_termo, enviar_termo, modelo_da_reserva, reserva_concreta,
     reserva_exige_termo, resumo_termo, validar_termo_operacional, montar_solicitacao_termo
@@ -186,7 +187,7 @@ class SolicitacoesTermoView(APIView):
     permission_classes = [SomenteAdministrador]
 
     def get(self, request):
-        queryset = reservas_com_recurso().filter(
+        queryset = filtrar_pelo_setor_do_admin(reservas_com_recurso(), request.user).filter(
             Q(reservaveiculo__isnull=False)
             | Q(reservarecursogeral__recurso_geral__tem_termo_de_responsabilidade=True)
             | Q(status=StatusReserva.PENDENTE)

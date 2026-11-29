@@ -3,6 +3,7 @@ from rest_framework import serializers
 from accounts.models import HubUser
 from api.models.area_model import Area
 from api.models.reserva_area_model import ReservaArea
+from api.validators.reserva_area_validator import validar_reserva_externa
 from .recorrencia_serializer import RecorrenciaSerializer, validar_recorrencia
 
 
@@ -25,6 +26,7 @@ class ReservaAreaSerializer(serializers.ModelSerializer):
     area_detalhe = AreaResumoSerializer(source="area", read_only=True)
     recorrencia = RecorrenciaSerializer(required=False, allow_null=True)
     professor = serializers.SerializerMethodField()
+    acompanhante_nome = serializers.CharField(source="acompanhante.nome", read_only=True, allow_null=True)
 
     class Meta:
         model = ReservaArea
@@ -38,6 +40,9 @@ class ReservaAreaSerializer(serializers.ModelSerializer):
             "horario_fim",
             "duracao",
             "tipo_reserva",
+            "acompanhante",
+            "acompanhante_nome",
+            "visitante",
             "usuario",
             "usuario_detalhe",
             "area",
@@ -83,4 +88,5 @@ class ReservaAreaSerializer(serializers.ModelSerializer):
         if recorrencia:
             validar_recorrencia(data, recorrencia)
 
+        validar_reserva_externa(dados)
         return dados

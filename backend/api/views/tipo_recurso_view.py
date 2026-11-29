@@ -17,7 +17,7 @@ class TipoRecursoCreateView(APIView):
     permission_classes = [EscritaAdmin]
 
     def get(self, request):
-        tipos = TipoRecurso.objects.select_related('categoria')
+        tipos = TipoRecurso.objects.select_related('categoria', 'setor')
         if request.query_params.get('catalogo') == 'true':
             from api.serializers.tipo_recurso_serializer import TipoRecursoCatalogoSerializer
             permitidos = ids_tipos_recurso_reservaveis(request.user, tipos.values_list('pk', flat=True))

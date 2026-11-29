@@ -191,6 +191,8 @@ function dadosParaEdicao(reserva) {
     horario_inicio: reserva.horario_inicio,
     horario_fim: reserva.horario_fim,
     tipo_reserva: reserva.tipo_reserva,
+    acompanhante: reserva.acompanhante,
+    visitante: reserva.visitante,
   };
 
   if (reserva.modalidade === 'area') {

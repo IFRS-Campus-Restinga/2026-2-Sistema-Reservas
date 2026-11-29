@@ -19,7 +19,7 @@ class VeiculoCreateView(APIView):
     permission_classes = [EscritaAdmin]
 
     def get(self, request):
-        veiculos = Veiculo.objects.all().order_by("id")
+        veiculos = Veiculo.objects.select_related("setor").order_by("id")
         return listar(request, veiculos, VeiculoSerializer)
 
     def post(self, request):

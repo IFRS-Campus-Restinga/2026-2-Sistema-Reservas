@@ -10,6 +10,7 @@ class ReservaSerializer(serializers.ModelSerializer):
     item = serializers.SerializerMethodField()
     detalhes = serializers.SerializerMethodField()
     recorrencia = RecorrenciaSerializer(read_only=True)
+    acompanhante_nome = serializers.CharField(source="acompanhante.nome", read_only=True, allow_null=True)
 
     class Meta:
         model = Reserva
@@ -23,6 +24,9 @@ class ReservaSerializer(serializers.ModelSerializer):
             "horario_fim",
             "duracao",
             "tipo_reserva",
+            "acompanhante",
+            "acompanhante_nome",
+            "visitante",
             "usuario",
             "modalidade",
             "item",

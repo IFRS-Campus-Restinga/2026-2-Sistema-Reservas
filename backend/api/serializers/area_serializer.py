@@ -5,6 +5,7 @@ from api.models import Area
 
 class AreaSerializer(serializers.ModelSerializer):
     bloco_nome = serializers.CharField(source='bloco.nome', read_only=True)
+    setor_nome = serializers.CharField(source='setor.nome', read_only=True, allow_null=True)
     equipamentos_detalhe = serializers.SerializerMethodField()
 
     """

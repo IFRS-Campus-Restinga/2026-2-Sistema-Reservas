@@ -248,6 +248,9 @@ export default function SolicitacoesAdmin({solicitacaoInicial = null}) {
                   <span>{datas(reserva)}</span>
                   <span>{reserva.horario_inicio.slice(0, 5)}–{reserva.horario_fim.slice(0, 5)}</span>
                   <span>{reserva.responsavel}</span>
+                  {reserva.tipo_reserva === 'EXTERNA' && (
+                    <span>Visitante: {reserva.visitante} · Acompanhante: {reserva.acompanhante_nome}</span>
+                  )}
                 </div>
               </div>
               <AcoesSolicitacao reserva={reserva}
