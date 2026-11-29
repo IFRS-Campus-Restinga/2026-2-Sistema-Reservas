@@ -384,6 +384,8 @@ def montar_solicitacao_termo(reserva, documento_parametro):
         'situacao': situacao_reserva(reserva),
         'modalidade': modalidade,
         'tipo_reserva': reserva.tipo_reserva,
+        'acompanhante_nome': reserva.acompanhante.nome if reserva.acompanhante else None,
+        'visitante': reserva.visitante,
         'origem_solicitacao': ('RESERVA' if solicitacao_reserva else 'TERMO'),
         'data': reserva.data,
         'horario_inicio': reserva.horario_inicio,

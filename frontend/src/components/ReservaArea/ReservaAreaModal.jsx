@@ -48,6 +48,7 @@ function ReservaAreaModal({
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  const acompanhantePadrao = ['servidor', 'admin'].includes(usuario?.papel) ? usuario.id : '';
   const [areaId, setAreaId] = useState('');
   const [blocoId, setBlocoId] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -61,6 +62,9 @@ function ReservaAreaModal({
   const [horarioInicio, setHorarioInicio] = useState('08:00');
   const [horarioFim, setHorarioFim] = useState('10:00');
   const [observacoes, setObservacoes] = useState('');
+  const [externa, setExterna] = useState(false);
+  const [acompanhante, setAcompanhante] = useState('');
+  const [visitante, setVisitante] = useState('');
   const [recorrente, setRecorrente] = useState(false);
   const [tipoRecorrencia, setTipoRecorrencia] = useState(TIPO_RECORRENCIA.SEMANAL);
   const [dataFimRecorrencia, setDataFimRecorrencia] = useState('');
@@ -92,12 +96,15 @@ function ReservaAreaModal({
         (horarioInicial ? horarioFimSugerido(horarioInicial) : '10:00')
     );
     setObservacoes(reservaEdicao?.descricao || '');
+    setExterna(reservaEdicao?.tipo_reserva === 'EXTERNA');
+    setAcompanhante(String(reservaEdicao?.acompanhante || acompanhantePadrao));
+    setVisitante(reservaEdicao?.visitante || '');
     setRecorrente(false);
     setTipoRecorrencia(TIPO_RECORRENCIA.SEMANAL);
     setDataFimRecorrencia('');
     setFalhaRecorrencia(null);
     setErro('');
-  }, [aberto, areaInicial, reservaEdicao, dataInicial, horarioInicial]);
+  }, [aberto, areaInicial, reservaEdicao, dataInicial, horarioInicial, acompanhantePadrao]);
 
   const disponibilidade = useDisponibilidadeReserva({
     tipo: 'AREA', recurso: areaId, mes,
@@ -151,6 +158,9 @@ function ReservaAreaModal({
     horario_fim: aula ? horarioFimAula : horarioFim,
     area: Number(areaId),
     aula,
+    tipo_reserva: externa ? 'EXTERNA' : 'INTERNA',
+    acompanhante: externa ? acompanhante || null : null,
+    visitante: externa ? visitante.trim() : '',
   };
 
   const assinaturaPedido = JSON.stringify([
@@ -222,7 +232,6 @@ function ReservaAreaModal({
         ? await atualizarReservaArea(reservaEdicao.id, dadosReserva)
         : await criarReservaArea({
             ...dadosReserva,
-            tipo_reserva: usuario?.perfil_acesso === 'convidado' ? 'EXTERNA' : 'INTERNA',
             recorrencia: montarRecorrencia(
               recorrenciaAtiva,
               tipoRecorrencia,
@@ -420,6 +429,39 @@ function ReservaAreaModal({
             aoPularConflitos={() => salvar({ pularConflitos: true })}
             desabilitado={enviando}
           />
+        )}
+
+        <Form.Check
+          type="checkbox"
+          id="reserva-externa"
+          className="border rounded-3 p-3"
+          checked={externa}
+          onChange={(evento) => setExterna(evento.target.checked)}
+          label={
+            <div>
+              <span className="fw-medium">Reserva para público externo</span>
+              <p className="text-muted small mb-0">
+                Para visitantes de fora da instituição, acompanhados por um servidor.
+              </p>
+            </div>
+          }
+        />
+
+        {externa && (
+          <>
+            <Form.Group>
+              <Form.Label htmlFor="acompanhante">Servidor acompanhante</Form.Label>
+              <SelectRemoto id="acompanhante" url="/api/usuarios/servidores/" ativo={aberto} required
+                ariaLabel="Servidor acompanhante" placeholderBusca="Buscar servidor..."
+                valor={acompanhante} aoAlterar={setAcompanhante} />
+            </Form.Group>
+
+            <Form.Group>
+              <Form.Label htmlFor="visitante">Visitante ou instituição</Form.Label>
+              <Form.Control id="visitante" required maxLength={150} placeholder="Ex.: Escola Estadual Restinga"
+                value={visitante} onChange={(evento) => setVisitante(evento.target.value)} />
+            </Form.Group>
+          </>
         )}
 
         <Form.Group>

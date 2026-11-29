@@ -10,7 +10,8 @@ from accounts.models import AdministradorAutorizado, HubUser, Setor
 from accounts.services.administrador_service import autorizar_administrador, remover_administrador
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.models.membro_grupo_model import MembroGrupo
-from api.permissions.regras_comuns import SomenteAdmin, SomenteAdminMaster
+from api.permissions.regras_comuns import SomenteAdmin, SomenteAdminMaster, UsuarioAutenticado
+from api.serializers.membro_grupo_serializer import CandidatoMembroSerializer
 from api.serializers.usuario_serializer import GrupoDoUsuarioSerializer, UsuarioSerializer
 from api.services.auditoria import foto, registrar_auditoria
 from api.validators.administrador_validator import validar_alteracao_de_administrador
@@ -37,6 +38,14 @@ class UsuarioListView(APIView):
             return administradores.filter(email__in=com_setor.filter(setor_id=int(setor)).values('email'))
         except ValueError:
             raise ValidationError({'setor': 'Informe o id do setor ou "geral".'})
+
+
+class ServidorListView(APIView):
+    permission_classes = [UsuarioAutenticado]
+
+    def get(self, request):
+        servidores = HubUser.objects.filter(is_active=True, papel__in=[Papel.SERVIDOR, Papel.ADMIN]).order_by('nome', 'email')
+        return listar(request, servidores, CandidatoMembroSerializer)
 
 
 class UsuarioGruposView(APIView):

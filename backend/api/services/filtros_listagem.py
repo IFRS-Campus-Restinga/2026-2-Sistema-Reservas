@@ -1,6 +1,7 @@
 """Filtros permitidos nas listagens, aplicados antes de contar/paginar."""
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
@@ -125,9 +126,9 @@ def filtrar_listagem(request, queryset, campos_busca=None):
     parametros = request.query_params
     if parametros.get('id'):
         try:
-            queryset = queryset.filter(pk=int(parametros['id']))
-        except ValueError:
-            raise ValidationError({'id': 'Informe um número inteiro.'})
+            queryset = queryset.filter(pk=queryset.model._meta.pk.to_python(parametros['id']))
+        except DjangoValidationError:
+            raise ValidationError({'id': 'Identificador inválido.'})
     termo = parametros.get('busca', '').strip()
     campos = campos_busca if campos_busca is not None else BUSCA.get(modelo, ())
     if termo and campos:

@@ -15,6 +15,15 @@ class Reserva(BaseModel):
     horario_fim = models.TimeField(verbose_name="Horário de fim")
     duracao = models.DurationField(blank=True, editable=False, verbose_name="Duração")
     tipo_reserva = models.CharField(choices=TipoReserva.choices, verbose_name="Tipo de reserva")
+    acompanhante = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reservas_acompanhadas",
+        verbose_name="Servidor acompanhante",
+    )
+    visitante = models.CharField(max_length=150, blank=True, default="", verbose_name="Visitante ou instituição")
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
