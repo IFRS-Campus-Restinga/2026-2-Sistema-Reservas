@@ -1,6 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max, Min
+from django.db.models import Case, Count, F, IntegerField, Max, Min, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -40,14 +40,28 @@ def _data_fim(reserva):
 
 # Cada série vira um item: a próxima reserva em aberto, com as demais em "ocorrencias"
 def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
-    grupos = {}
-    for reserva in reservas:
-        chave = ('serie', reserva.recorrencia_id) if reserva.recorrencia_id else ('reserva', reserva.pk)
-        grupos.setdefault(chave, []).append(reserva)
-    total_reservas = sum(len(grupo) for grupo in grupos.values())
+    grupos = (
+        reservas.order_by()
+        .annotate(reserva_avulsa=Case(
+            When(recorrencia_id__isnull=True, then=F('pk')),
+            default=Value(None), output_field=IntegerField(),
+        ))
+        .values('recorrencia_id', 'reserva_avulsa')
+        .annotate(ultima_data=Max('data'), ultimo_horario=Max('horario_inicio'), ultimo_pk=Max('pk'))
+        .order_by('-ultima_data', '-ultimo_horario', '-ultimo_pk')
+    )
     paginator = PaginacaoPadrao()
-    pagina = paginator.paginate_queryset(list(grupos.values()), request)
-    ids_series = {grupo[0].recorrencia_id for grupo in pagina if grupo[0].recorrencia_id}
+    pagina_grupos = paginator.paginate_queryset(grupos, request)
+    ids_series = {g['recorrencia_id'] for g in pagina_grupos if g['recorrencia_id']}
+    ids_avulsas = {g['reserva_avulsa'] for g in pagina_grupos if g['reserva_avulsa']}
+    por_grupo = {}
+    for reserva in reservas.filter(Q(recorrencia_id__in=ids_series) | Q(pk__in=ids_avulsas)):
+        chave = ('serie', reserva.recorrencia_id) if reserva.recorrencia_id else ('reserva', reserva.pk)
+        por_grupo.setdefault(chave, []).append(reserva)
+    pagina = [
+        por_grupo[('serie', g['recorrencia_id'])] if g['recorrencia_id'] else por_grupo[('reserva', g['reserva_avulsa'])]
+        for g in pagina_grupos
+    ]
     series = {
         resumo['recorrencia_id']: resumo
         for resumo in Reserva.objects.filter(recorrencia_id__in=ids_series).order_by()
@@ -68,7 +82,7 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
                          ocorrencias=serializer_class(grupo, many=True).data)
         resultados.append(dados)
     resposta = paginator.get_paginated_response(resultados)
-    resposta.data['total_reservas'] = total_reservas
+    resposta.data['total_reservas'] = reservas.order_by().count()
     return resposta
 
 
