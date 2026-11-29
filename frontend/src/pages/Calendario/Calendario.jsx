@@ -1,3 +1,6 @@
+/**
+ * Página do calendário público de reservas de áreas.
+ */
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -230,7 +233,8 @@ function Calendario() {
 
   function podeAlterar(reserva) {
     if (reserva?.celula_timetable) return false;
-    return String(reserva.usuario) === String(usuario?.id) || ehAdministrador(usuario);
+    if (ehAdministrador(usuario)) return true;
+    return Boolean(usuario?.id) && String(reserva.usuario) === String(usuario.id) && podeReservar;
   }
 
   function atualizarGrade(mensagem) {
@@ -533,7 +537,9 @@ function Calendario() {
           motivoAcoesIndisponiveis={
             reservaDetalhe.celula_timetable
               ? "Aulas da grade horária oficial (Timetable) não podem ser alteradas ou canceladas."
-              : undefined
+              : Boolean(usuario?.id) && String(reservaDetalhe.usuario) === String(usuario.id) && !podeReservar && !ehAdministrador(usuario)
+                ? "Você não possui mais autorização vigente para editar ou cancelar esta reserva."
+                : undefined
           }
           aoFechar={() => setReservaDetalhe(null)}
         />

@@ -1,3 +1,5 @@
+"""Serviço responsável pelo registro de logs de auditoria do sistema."""
+
 from accounts.enumerations import Papel
 from api.enumerations.auditoria_enumerations import EntidadeAuditoria
 from api.models.area_model import Area
@@ -36,11 +38,6 @@ ENTIDADE_POR_MODEL = {
 MODELS_AUDITADOS_PARA_SERVIDOR = (
     Grupo,
     MembroGrupo,
-    Reserva,
-    ReservaArea,
-    ReservaRecursoGeral,
-    ReservaVeiculo,
-    Recorrencia,
 )
 
 
