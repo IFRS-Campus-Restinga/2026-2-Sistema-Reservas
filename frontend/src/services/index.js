@@ -78,6 +78,7 @@ export {
 } from './reservasAreas';
 export {
   listarReservasVeiculos,
+  listarReservasVeiculosCalendario,
   criarReservaVeiculo,
   atualizarReservaVeiculo,
   cancelarReservaVeiculo,
