@@ -24,6 +24,7 @@ from api.views.reserva_area_view import (
 )
 from api.views.reserva_veiculo_view import (
     DisponibilidadeReservaVeiculoView,
+    ReservaVeiculoCalendarioView,
     ReservaVeiculoDetailView,
     ReservaVeiculoListCreateView,
 )
@@ -93,6 +94,7 @@ urlpatterns = [
     path("reservas/areas/recorrencias/<int:pk>/", RecorrenciaReservaAreaDetailView.as_view(), name="reserva-area-recorrencia-detail"),
     path("reservas/areas/<int:pk>/", ReservaAreaDetailView.as_view(), name="reserva-area-detail"),
     path("reservas/veiculos/", ReservaVeiculoListCreateView.as_view(), name="reserva-veiculo-list-create"),
+    path("reservas/veiculos/calendario/", ReservaVeiculoCalendarioView.as_view(), name="reserva-veiculo-calendario"),
     path("reservas/veiculos/disponibilidade/", DisponibilidadeReservaVeiculoView.as_view(), name="disponibilidade-reserva-veiculo"),
     path("reservas/veiculos/recorrencias/<int:pk>/", RecorrenciaReservaVeiculoDetailView.as_view(), name="reserva-veiculo-recorrencia-detail"),
     path("reservas/pendentes/<int:pk>/confirmar/", ConfirmarReservaView.as_view(), name="reserva-pendente-confirmar"),

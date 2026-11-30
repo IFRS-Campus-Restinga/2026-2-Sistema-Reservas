@@ -21,7 +21,9 @@ from api.services.recorrencia_service import (
     criar_reservas_recorrentes,
     serializar_recorrencia,
 )
+from api.services.filtros_listagem import ids_do_parametro, periodo_do_parametro
 from api.services.reserva_veiculo_service import (
+    STATUS_RESERVAS_FINAIS,
     validar_cancelamento,
     validar_disponibilidade,
     validar_reserva,
@@ -83,6 +85,30 @@ class ReservaVeiculoListCreateView(APIView):
             serializer.save(usuario=request.user)
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ReservaVeiculoCalendarioView(APIView):
+    permission_classes = [UsuarioAutenticado]
+
+    def get(self, request):
+        data_inicio, data_fim = periodo_do_parametro(request.query_params)
+        veiculos = ids_do_parametro(request.query_params, "veiculo")
+
+        reservas = (
+            ReservaVeiculo.objects
+            .exclude(status__in=STATUS_RESERVAS_FINAIS)
+            .select_related("veiculo", "usuario", "recorrencia")
+            .order_by("data", "horario_inicio")
+        )
+
+        if data_inicio:
+            reservas = reservas.filter(data_devolucao_prevista__gte=data_inicio)
+        if data_fim:
+            reservas = reservas.filter(data__lte=data_fim)
+        if veiculos:
+            reservas = reservas.filter(veiculo__in=veiculos)
+
+        return Response(ReservaVeiculoSerializer(reservas, many=True).data)
 
 
 class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
