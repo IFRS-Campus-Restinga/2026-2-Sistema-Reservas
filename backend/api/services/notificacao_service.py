@@ -116,7 +116,7 @@ def criar_notificacao_alteracao_por_terceiro(reserva, ator):
     )
 
 def _registrar_notificacao(usuario, reserva, tipo, titulo, mensagem):
-    # O usuário (admin ou servidor) pode ter desligado este tipo nas configurações.
+    # O usuário pode ter desligado este tipo nas configurações (as obrigatórias chegam sempre).
     if not recebe_no_sistema(usuario, tipo):
         return None
 

@@ -8,8 +8,8 @@ def usuario_e_admin(user):
 
 
 def usuario_pode_configurar_notificacoes(user):
-    """Só administradores e servidores escolhem quais notificações querem receber."""
-    return usuario_e_admin(user) or getattr(user, 'papel', None) == Papel.SERVIDOR
+    """Todo usuário logado escolhe quais notificações quer receber (as obrigatórias não podem ser desligadas)."""
+    return bool(user and user.is_authenticated)
 
 
 def filtro_usuario_admin():
@@ -42,7 +42,7 @@ class SomenteAdmin(UsuarioAutenticado):
 
 
 class PodeConfigurarNotificacoes(UsuarioAutenticado):
-    message = "Apenas administradores e servidores podem configurar as notificações."
+    message = "Faça login para configurar as notificações."
 
     def tem_permissao(self, request, view):
         return usuario_pode_configurar_notificacoes(request.user)

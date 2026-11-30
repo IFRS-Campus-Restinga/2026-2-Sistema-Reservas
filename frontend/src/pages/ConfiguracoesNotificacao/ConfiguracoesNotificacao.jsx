@@ -36,10 +36,12 @@ function ConfiguracoesNotificacao() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
+  const [envioEmailDisponivel, setEnvioEmailDisponivel] = useState(false);
 
   function aplicarResposta(dados) {
     setSalvas(dados.preferencias);
     setEditadas(dados.preferencias);
+    setEnvioEmailDisponivel(Boolean(dados.envio_email_disponivel));
   }
 
   useEffect(() => {
@@ -95,7 +97,14 @@ function ConfiguracoesNotificacao() {
           </p>
         </header>
 
+        {!carregando && !envioEmailDisponivel && (
+          <p className={styles.avisoEmail}>
+            O envio por e-mail ainda não está disponível. Por enquanto, os avisos chegam só aqui no sistema.
+          </p>
+        )}
+
         <AlertBanner tipo="erro" mensagem={erro} aoFechar={() => setErro('')} className="mb-3" />
+        <AlertBanner mensagem={sucesso} aoFechar={() => setSucesso('')} className="mb-3" />
 
         {carregando ? (
           <SkeletonListaItens variante="notificacao" espaco={9} rotulo="Carregando configurações..." />
@@ -113,6 +122,9 @@ function ConfiguracoesNotificacao() {
                   <div className={styles.texto}>
                     <strong>{item.rotulo}</strong>
                     <span>{item.descricao}</span>
+                    {item.obrigatoria && (
+                      <span className={styles.obrigatoria}>Obrigatória: envolve prazos da sua reserva.</span>
+                    )}
                   </div>
                   <Form.Check
                     type="switch"
@@ -121,7 +133,7 @@ function ConfiguracoesNotificacao() {
                     checked={item.no_sistema}
                     onChange={(evento) => alternar(item.tipo, 'no_sistema', evento.target.checked)}
                     aria-label={`${item.rotulo}: receber no sistema`}
-                    disabled={salvando}
+                    disabled={salvando || item.obrigatoria}
                   />
                   <Form.Check
                     type="switch"
@@ -130,7 +142,8 @@ function ConfiguracoesNotificacao() {
                     checked={item.por_email}
                     onChange={(evento) => alternar(item.tipo, 'por_email', evento.target.checked)}
                     aria-label={`${item.rotulo}: receber por e-mail`}
-                    disabled={salvando}
+                    title={envioEmailDisponivel ? undefined : 'Em breve'}
+                    disabled={salvando || !envioEmailDisponivel}
                   />
                 </div>
               ))}
@@ -140,7 +153,6 @@ function ConfiguracoesNotificacao() {
 
         {!carregando && editadas.length > 0 && (
           <div className={styles.rodape}>
-            <AlertBanner mensagem={sucesso} aoFechar={() => setSucesso('')} className="mb-0 me-auto" />
             <Botao
               titulo="Descartar alterações"
               estilo="secundario"

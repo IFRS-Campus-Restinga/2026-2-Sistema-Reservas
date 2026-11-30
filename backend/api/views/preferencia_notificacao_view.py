@@ -7,7 +7,7 @@ from api.services.preferencia_notificacao_service import preferencias_do_usuario
 
 
 class PreferenciasNotificacaoView(APIView):
-    """Lê e salva quais notificações o usuário (admin ou servidor) quer receber."""
+    """Lê e salva quais notificações o usuário logado quer receber."""
     permission_classes = [PodeConfigurarNotificacoes]
 
     def get(self, request):

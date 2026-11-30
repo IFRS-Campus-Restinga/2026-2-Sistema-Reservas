@@ -18,7 +18,7 @@ from api.services.notificacao_service import (
     criar_notificacao_termo_operacional_enviado,
     notificar_grupos_proximos_vencimento,
 )
-from api.services.preferencia_notificacao_service import TIPOS_SOMENTE_ADMIN
+from api.services.preferencia_notificacao_service import TIPOS_OBRIGATORIOS, TIPOS_SOMENTE_ADMIN
 from api.views.preferencia_notificacao_view import PreferenciasNotificacaoView
 from .base_revisao import BaseRevisaoTests
 
@@ -44,9 +44,33 @@ class PreferenciasNotificacaoApiTests(BaseRevisaoTests):
     def tipos(self, resposta):
         return [item['tipo'] for item in resposta.data['preferencias']]
 
-    def test_aluno_nao_acessa(self):
-        self.assertEqual(self.chamar(self.aluno).status_code, 403)
-        self.assertFalse(permissoes_do_usuario(self.aluno)['configurar_notificacoes'])
+    def test_aluno_acessa_e_nao_ve_tipos_so_de_administrador(self):
+        resposta = self.chamar(self.aluno)
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(permissoes_do_usuario(self.aluno)['configurar_notificacoes'])
+        self.assertFalse(set(self.tipos(resposta)) & {tipo.value for tipo in TIPOS_SOMENTE_ADMIN})
+        self.assertIn(TipoNotificacao.CONFIRMACAO_RESERVA, self.tipos(resposta))
+
+    def test_aluno_salva_as_preferencias(self):
+        resposta = self.chamar(self.aluno, 'put', [
+            {'tipo': TipoNotificacao.CONFIRMACAO_RESERVA, 'no_sistema': False, 'por_email': False},
+        ])
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(PreferenciaNotificacao.objects.filter(usuario=self.aluno, no_sistema=False).exists())
+
+    def test_obrigatorias_vem_marcadas_e_ligadas(self):
+        for item in self.chamar(self.servidor).data['preferencias']:
+            self.assertEqual(item['obrigatoria'], item['tipo'] in {tipo.value for tipo in TIPOS_OBRIGATORIOS})
+            if item['obrigatoria']:
+                self.assertTrue(item['no_sistema'])
+
+    def test_nao_permite_desligar_obrigatoria(self):
+        resposta = self.chamar(self.aluno, 'put', [
+            {'tipo': TipoNotificacao.TERMO_REJEITADO, 'no_sistema': False, 'por_email': False},
+        ])
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn('no_sistema', resposta.data)
+        self.assertFalse(PreferenciaNotificacao.objects.exists())
 
     def test_servidor_nao_ve_tipos_so_de_administrador(self):
         resposta = self.chamar(self.servidor)
@@ -134,10 +158,9 @@ class PreferenciasNotificacaoCriacaoTests(BaseRevisaoTests):
         self.assertEqual(notificar_grupos_proximos_vencimento(self.servidor), [])
         self.assertEqual(self.tipos(self.servidor), set())
 
-    def test_preferencia_salva_nao_vale_para_quem_nao_pode_configurar(self):
-        # Ex.: alguém que era servidor e virou aluno: volta a receber tudo.
-        self.desligar(self.servidor, TipoNotificacao.RETIRADA_APROVADA)
-        self.servidor.papel = Papel.ALUNO
-        self.servidor.save(update_fields=['papel'])
-        criar_notificacao_termo_operacional_analisado(self.reserva, TipoTermo.RETIRADA_VEICULO, StatusTermo.APROVADO)
-        self.assertEqual(self.tipos(self.servidor), {TipoNotificacao.RETIRADA_APROVADA})
+    def test_obrigatoria_chega_mesmo_com_preferencia_antiga_desligada(self):
+        # Ex.: preferência salva antes de o tipo virar obrigatório.
+        self.desligar(self.servidor, TipoNotificacao.RETIRADA_REJEITADA)
+        criar_notificacao_termo_operacional_analisado(
+            self.reserva, TipoTermo.RETIRADA_VEICULO, StatusTermo.REJEITADO, 'Foto ilegível')
+        self.assertEqual(self.tipos(self.servidor), {TipoNotificacao.RETIRADA_REJEITADA})
