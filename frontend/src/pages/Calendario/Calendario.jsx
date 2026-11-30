@@ -26,6 +26,8 @@ import { ehAdministrador, podeReservarArea } from "../../utils/permissoes";
 import { mensagemDeErro } from "../../utils/erros";
 import styles from "./Calendario.module.css";
 import SkeletonGrade from "../../components/Skeleton/SkeletonGrade";
+import { useGuiaAutomatico, useGuiaDaTela } from "../../hooks/useGuiaAutomatico";
+import { GUIA } from "../../config/guias";
 
 const ALTURA_HORA = 56; // Altura das horas em pixels
 const HORA_INICIO = 7;
@@ -113,6 +115,10 @@ function Calendario() {
   const [erro, setErro] = useState("");
 
   const podeReservar = podeReservarArea(usuario);
+
+  // Só para quem está logado: o "já viu" fica salvo no usuário.
+  useGuiaDaTela(GUIA.CALENDARIO);
+  useGuiaAutomatico(GUIA.CALENDARIO, !carregando && Boolean(agora));
 
   useEffect(() => {
     async function carregarDados() {
@@ -273,7 +279,7 @@ function Calendario() {
   return (
     <div className={styles.pagina}>
       <div className="d-flex flex-wrap align-items-center gap-2 bg-white border-bottom px-3 px-md-4 py-3 flex-shrink-0">
-        <div className="d-flex align-items-center gap-1">
+        <div className="d-flex align-items-center gap-1" data-guia="cal-data">
           <Tooltip texto={visao === "semana" ? "Semana anterior" : "Dia anterior"}>
             <button
               type="button"
@@ -340,7 +346,7 @@ function Calendario() {
         />
       </div>
 
-      <div className="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 bg-white border-bottom px-3 px-md-4 py-2 flex-shrink-0">
+      <div className="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 bg-white border-bottom px-3 px-md-4 py-2 flex-shrink-0" data-guia="cal-legenda">
         <span className="d-flex align-items-center gap-2 small text-secondary fw-medium">
           <span className={styles.legendaCor} data-tipo="interna" />
           Reserva interna (aluno / servidor)
@@ -364,7 +370,7 @@ function Calendario() {
 
       <AlertBanner tipo="erro" mensagem={erro} className="mx-3 mx-md-4 my-3 flex-shrink-0" />
 
-      <div className={styles.grade}>
+      <div className={styles.grade} data-guia="cal-grade">
         <div className={styles.conteudoGrade}>
           <div className={`${styles.linhaCabecalho} position-sticky top-0`} style={{ zIndex: 12 }}>
             <div className={styles.cantoHoras} />

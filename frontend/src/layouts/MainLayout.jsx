@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import Sidebar from '../components/SideBar/SideBar'
 import Header from '../components/Header/Header'
 import CarregandoRota from '../components/CarregandoRota/CarregandoRota'
+import Guia from '../components/Guia/Guia'
 import ErrorBoundaryRota from '../components/CarregandoRota/ErrorBoundaryRota'
 import { ITENS_MENU, ROTAS } from '../config/rotas'
 import { UsuarioContext } from '../contexts/UsuarioContext'
@@ -82,6 +83,7 @@ function MainLayout() {
             </main>
           </div>
         </div>
+        {usuario && <Guia />}
       </NotificacoesProvider>
     </UsuarioContext>
   )

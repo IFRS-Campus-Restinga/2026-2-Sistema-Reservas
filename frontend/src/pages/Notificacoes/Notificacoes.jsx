@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import Paginacao from '../../components/Administracao/Paginacao/Paginacao';
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useUsuario } from "../../hooks/useUsuario";
 import {
   configuracaoNotificacao,
   notificacaoAbreSolicitacao,
 } from "../../utils/notificacoes";
-import { Check } from "lucide-react";
+import { Check, Settings } from "lucide-react";
+import { podeConfigurarNotificacoes } from "../../utils/permissoes";
 
 import ModalNotificacao from "../../components/Notificacoes/ModalNotificacao";
 import AlertBanner from "../../components/AlertBanner/AlertBanner";
@@ -149,17 +150,26 @@ function Notificacoes() {
             </span>
           </div>
 
-          {naoLidas > 0 && (
-            <button
-              type="button"
-              className={styles.marcarTodas}
-              onClick={marcarTodas}
-            >
-              <Check size={15} />
+          <div className={styles.acoesCabecalho}>
+            {naoLidas > 0 && (
+              <button
+                type="button"
+                className={styles.marcarTodas}
+                onClick={marcarTodas}
+              >
+                <Check size={15} />
 
-              Marcar todas como lidas
-            </button>
-          )}
+                Marcar todas como lidas
+              </button>
+            )}
+
+            {podeConfigurarNotificacoes(usuario) && (
+              <Link to="/notificacoes/configuracoes" className={styles.marcarTodas}>
+                <Settings size={15} aria-hidden="true" />
+                Configurar
+              </Link>
+            )}
+          </div>
         </header>
 
         <div className={styles.filtros}>

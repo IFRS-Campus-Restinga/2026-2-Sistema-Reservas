@@ -14,6 +14,8 @@ import styles from './SolicitacoesAdmin.module.css';
 import {confirmarReservaPendente, cancelarReservaAdmin} from '../../../services';
 import ModalReservaPendente from '../Reservas/ModalReservaPendente/ModalReservaPendente';
 import SkeletonListaItens from '../../Skeleton/SkeletonListaItens';
+import { useGuiaAutomatico, useGuiaDaTela } from '../../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../../config/guias';
 
 const TIPOS = [{ valor: 'area', rotulo: 'Áreas' }, { valor: 'veiculo', rotulo: 'Veículos' }, { valor: 'recurso_geral', rotulo: 'Recursos gerais' }];
 const DOCUMENTOS = [
@@ -59,7 +61,7 @@ function AcoesSolicitacao({ reserva, aoVerTermo, aoVerDetalhes, aoConfirmar, con
   const confirmacao = reserva.situacao === 'AGUARDANDO_CONFIRMACAO';
   const aberta = reserva.situacao === 'TERMO_EM_ANALISE';
   return (
-    <div className={styles.acoes}>
+    <div className={styles.acoes} data-guia="solicitacao-acoes">
       {aoVerDetalhes && <button type="button" onClick={aoVerDetalhes}><Eye size={13} />Detalhes</button>}
       {confirmacao ? (
         <button type="button" className={styles.aprovar} disabled={confirmando}
@@ -104,6 +106,12 @@ export default function SolicitacoesAdmin({solicitacaoInicial = null}) {
   const [confirmandoId, setConfirmandoId] = useState(null);
   const [cancelandoId, setCancelandoId] = useState(null);
   const [erroReserva, setErroReserva] = useState('');
+  // Espera a lista carregar a primeira vez (depois não volta para false, senão trocar um filtro
+  // fecharia o guia). Não abre por cima de um modal de solicitação aberto.
+  const [listaCarregada, setListaCarregada] = useState(false);
+  if (!carregando && !listaCarregada) setListaCarregada(true);
+  useGuiaDaTela(GUIA.SOLICITACOES);
+  useGuiaAutomatico(GUIA.SOLICITACOES, listaCarregada && !selecionada);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -222,10 +230,10 @@ export default function SolicitacoesAdmin({solicitacaoInicial = null}) {
   } else if (erro) {
     conteudoLista = <AlertBanner tipo="erro" mensagem={erro} acao={{ rotulo: 'Tentar novamente', aoClicar: recarregar }} />;
   } else if (!lista.results.length) {
-    conteudoLista = <div className={styles.estado}><CheckCircle size={32} /><p>Nenhuma solicitação encontrada.</p></div>;
+    conteudoLista = <div className={styles.estado} data-guia="solicitacoes-vazio"><CheckCircle size={32} /><p>Nenhuma solicitação encontrada.</p></div>;
   } else {
     conteudoLista = <>
-      <div className={styles.lista}>
+      <div className={styles.lista} data-guia="solicitacoes-lista">
         {lista.results.map((reserva) => {
           const statusApresentado = statusReservaApresentado(reserva).toUpperCase();
           const rotuloSituacao = SITUACAO_RESERVA_LABEL[statusApresentado.toLowerCase()] || reserva.status;
@@ -248,6 +256,9 @@ export default function SolicitacoesAdmin({solicitacaoInicial = null}) {
                   <span>{datas(reserva)}</span>
                   <span>{reserva.horario_inicio.slice(0, 5)}–{reserva.horario_fim.slice(0, 5)}</span>
                   <span>{reserva.responsavel}</span>
+                  {reserva.tipo_reserva === 'EXTERNA' && (
+                    <span>Visitante: {reserva.visitante} · Acompanhante: {reserva.acompanhante_nome}</span>
+                  )}
                 </div>
               </div>
               <AcoesSolicitacao reserva={reserva}

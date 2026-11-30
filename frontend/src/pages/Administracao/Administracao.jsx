@@ -14,6 +14,7 @@ import GruposGerenciador from "../../components/Grupos/GruposGerenciador/GruposG
 import AuditoriaAdmin from "../../components/Administracao/Auditoria/AuditoriaAdmin";
 import SolicitacoesAdmin from "../../components/Administracao/Solicitacoes/SolicitacoesAdmin";
 import CadastrosAdmin from "../../components/Administracao/Cadastros/CadastrosAdmin";
+import UsuariosAdmin from "../../components/Administracao/Usuarios/UsuariosAdmin";
 
 const abas = [
   { 
@@ -43,6 +44,10 @@ const abas = [
   {
     id: "grupos",
     rotulo: "Grupos",
+  },
+  {
+    id: "usuarios",
+    rotulo: "Usuários",
   },
   {
     id: "cadastros",
@@ -109,6 +114,10 @@ function Administracao() {
 
         {abaAtiva === "grupos" && (
           <GruposGerenciador />
+        )}
+
+        {abaAtiva === "usuarios" && (
+          <UsuariosAdmin />
         )}
 
         {abaAtiva === "cadastros" && (

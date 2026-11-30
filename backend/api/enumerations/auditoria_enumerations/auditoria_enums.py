@@ -23,6 +23,8 @@ class EntidadeAuditoria(models.TextChoices):
     CATEGORIA_RECURSO = "CATEGORIA_RECURSO", "Categoria de recurso"
     AREA = "AREA", "Área"
     EQUIPAMENTO_AREA = "EQUIPAMENTO_AREA", "Equipamento de área"
+    SETOR = "SETOR", "Setor"
+    ADMINISTRADOR = "ADMINISTRADOR", "Administrador"
     BLOCO = "BLOCO", "Bloco"
     VEICULO = "VEICULO", "Veículo"
     TIMETABLE = "TIMETABLE", "Timetable"

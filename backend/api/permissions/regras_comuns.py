@@ -1,9 +1,15 @@
 from rest_framework import permissions
 from accounts.enumerations import Papel
+from accounts.services.administrador_service import e_master
 from django.db.models import Q
 
 def usuario_e_admin(user):
     return bool(user and (user.is_staff or getattr(user, 'papel', None) == Papel.ADMIN))
+
+
+def usuario_pode_configurar_notificacoes(user):
+    """Todo usuário logado escolhe quais notificações quer receber (as obrigatórias não podem ser desligadas)."""
+    return bool(user and user.is_authenticated)
 
 
 def filtro_usuario_admin():
@@ -33,6 +39,20 @@ class SomenteAdmin(UsuarioAutenticado):
 
     def tem_permissao(self, request, view):
         return usuario_e_admin(request.user)
+
+
+class PodeConfigurarNotificacoes(UsuarioAutenticado):
+    message = "Faça login para configurar as notificações."
+
+    def tem_permissao(self, request, view):
+        return usuario_pode_configurar_notificacoes(request.user)
+
+
+class SomenteAdminMaster(UsuarioAutenticado):
+    message = "Apenas o admin master pode gerenciar administradores."
+
+    def tem_permissao(self, request, view):
+        return e_master(request.user)
 
 
 class LeituraPublica(permissions.BasePermission):

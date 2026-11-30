@@ -19,7 +19,7 @@ class AreaListCreateView(APIView):
     permission_classes = [LeituraPublica | EscritaAdmin]
 
     def get(self, request):
-        areas = Area.objects.all().select_related('bloco').prefetch_related('equipamentos')
+        areas = Area.objects.all().select_related('bloco', 'setor').prefetch_related('equipamentos')
         return listar(request, areas, AreaSerializer)
 
     def post(self, request):

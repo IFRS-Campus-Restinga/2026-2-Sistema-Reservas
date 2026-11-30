@@ -43,7 +43,7 @@ export default function Sidebar({
                 )}
             </div>
 
-            <nav className={styles.navegacao}>
+            <nav className={styles.navegacao} data-guia="menu-lateral">
                 {!menuRecolhido && (
                     <p className={styles.tituloNavegacao}>
                         Menu Principal

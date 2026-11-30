@@ -8,6 +8,7 @@ import styles from "./Header.module.css";
 import NovaReserva from "./NovaReserva/NovaReserva";
 import VisualizarComo from "./VisualizarComo/VisualizarComo";
 import Botao from "../Botao/Botao";
+import BotaoGuia from "../Guia/BotaoGuia";
 
 import { PAPEL_USUARIO_LABEL } from "../../utils/usuario";
 import { HUB_URL } from "../../config/hub";
@@ -15,6 +16,7 @@ import { HUB_URL } from "../../config/hub";
 import ModalNotificacao from "../Notificacoes/ModalNotificacao";
 
 import { useNotificacoes } from "../../hooks/useNotificacoes";
+import { useGuiasStore } from "../../store/guiasStore";
 
 import {
   configuracaoNotificacao,
@@ -54,6 +56,8 @@ function Header({ titulo, usuario }) {
   const containerNotificacoesRef = useRef(null);
 
   const navigate = useNavigate();
+  // Guia de uso da tela aberta agora (cada tela registra o seu com useGuiaDaTela).
+  const guiaDaTela = useGuiasStore((estado) => estado.guiaDaTela);
 
   const {
     notificacoes,
@@ -233,6 +237,7 @@ function Header({ titulo, usuario }) {
                 }
                 aria-expanded={notificacoesAbertas}
                 aria-haspopup="menu"
+                data-guia="notificacoes"
                 onClick={alternarNotificacoes}
               >
                 <Bell size={18} />
@@ -371,6 +376,10 @@ function Header({ titulo, usuario }) {
               )}
             </div>
           )}
+
+          {/* Guia de uso da tela: só aparece se a tela tiver guia */}
+          {usuario && guiaDaTela && <BotaoGuia guia={guiaDaTela} />}
+
 
           {/* Perfil */}
           {usuario && (

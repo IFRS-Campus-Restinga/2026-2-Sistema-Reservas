@@ -20,6 +20,8 @@ export const ENTIDADE_AUDITORIA_LABEL = {
   CATEGORIA_RECURSO: "Categoria de recurso",
   AREA: "Área",
   EQUIPAMENTO_AREA: "Equipamento de área",
+  SETOR: "Setor",
+  ADMINISTRADOR: "Administrador",
   BLOCO: "Bloco",
   VEICULO: "Veículo",
   TIMETABLE: "Timetable",

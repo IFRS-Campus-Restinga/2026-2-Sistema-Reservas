@@ -18,3 +18,4 @@ from .reserva_area_model import ReservaArea
 from .log_auditoria_model import LogAuditoria
 from .termo_responsabilidade_model import TermoResponsabilidade
 from .notificacao_model import Notificacao
+from .preferencia_notificacao_model import PreferenciaNotificacao

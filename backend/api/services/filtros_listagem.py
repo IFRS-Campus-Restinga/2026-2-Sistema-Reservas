@@ -1,6 +1,7 @@
 """Filtros permitidos nas listagens, aplicados antes de contar/paginar."""
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
@@ -17,6 +18,8 @@ BUSCA = {
     'tiporecurso': ('descricao',),
     'categoriarecurso': ('nome',),
     'equipamentoarea': ('nome',),
+    'setor': ('nome',),
+    'hubuser': ('nome', 'email'),
     'grupo': ('nome',),
     'membrogrupo': ('usuario__nome', 'usuario__email'),
     'reserva': ('nome', 'usuario__nome', 'usuario__email',
@@ -28,6 +31,7 @@ BUSCA = {
 FILTROS = {
     'area': {'bloco': 'bloco_id', 'capacidade': 'capacidade__gte', 'status': 'status'},
     'veiculo': {'status': 'status'},
+    'hubuser': {'papel': 'papel'},
     'recursogeral': {'tipo_recurso': 'tipo_recurso_id', 'status': 'status', 'tipo_prazo': 'tipo_prazo'},
     'tiporecurso': {'categoria': 'categoria_id'},
     'notificacao': {'lida': 'lida'},
@@ -122,9 +126,9 @@ def filtrar_listagem(request, queryset, campos_busca=None):
     parametros = request.query_params
     if parametros.get('id'):
         try:
-            queryset = queryset.filter(pk=int(parametros['id']))
-        except ValueError:
-            raise ValidationError({'id': 'Informe um número inteiro.'})
+            queryset = queryset.filter(pk=queryset.model._meta.pk.to_python(parametros['id']))
+        except DjangoValidationError:
+            raise ValidationError({'id': 'Identificador inválido.'})
     termo = parametros.get('busca', '').strip()
     campos = campos_busca if campos_busca is not None else BUSCA.get(modelo, ())
     if termo and campos:

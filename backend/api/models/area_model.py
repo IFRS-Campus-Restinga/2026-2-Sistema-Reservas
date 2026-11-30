@@ -1,6 +1,8 @@
 from django.core.validators import MinLengthValidator, MinValueValidator
 from django.db import models
 
+from accounts.models import Setor
+from accounts.services.setor_service import setor_ensino
 from api.enumerations.area_enumerations.area_enums import StatusRecurso, TipoArea
 from .base_model import BaseModel
 from .bloco_model import Bloco
@@ -72,6 +74,15 @@ class Area(BaseModel):
         blank=True,
         related_name='areas',
         help_text="Equipamentos encontrados na área"
+    )
+    setor = models.ForeignKey(
+        Setor,
+        on_delete=models.PROTECT,
+        related_name='areas',
+        default=setor_ensino,
+        null=True,
+        blank=True,
+        verbose_name='Setor responsável',
     )
     edupage_id = models.CharField(
         max_length=50,
