@@ -40,7 +40,9 @@ from api.views.relatorio_uso_view import RelatorioUsoView
 from api.views.reserva_pendente_view import ReservasPendentesListView, ConfirmarReservaView, CancelarReservaAdminView
 from api.views.reserva_admin_view import ReservasAdminListView
 from api.views.notificacao_view import MinhasNotificacoesListView, MarcarNotificacaoLidaView, MarcarTodasNotificacoesLidasView
+from api.views.preferencia_notificacao_view import PreferenciasNotificacaoView
 from api.views.data_atual_view import DataAtualView
+from api.views.guia_view import MarcarGuiaVistoView
 from api.views.termo_view import (
     TermoReservaView, ModeloTermoView, ArquivoTermoView, AnaliseTermoView,
     SolicitacoesTermoView, TermoOperacionalView, ModeloTermoOperacionalView,
@@ -107,8 +109,10 @@ urlpatterns = [
     path("notificacoes/", MinhasNotificacoesListView.as_view(), name="minhas-notificacoes"),
     path("notificacoes/<int:pk>/lida/", MarcarNotificacaoLidaView.as_view(), name="notificacao-marcar-lida"), 
     path("notificacoes/lidas/", MarcarTodasNotificacoesLidasView.as_view(), name="notificacoes-marcar-todas-lidas"),
+    path("notificacoes/preferencias/", PreferenciasNotificacaoView.as_view(), name="notificacoes-preferencias"),
     path("reservas/<int:pk>/cancelar/", CancelarReservaAdminView.as_view(), name="reserva-admin-cancelar"),   
     path("data-atual/", DataAtualView.as_view(), name="data-atual"),
+    path("guias/<str:guia>/visto/", MarcarGuiaVistoView.as_view(), name="guia-marcar-visto"),
     path("reservas/agenda/", AgendaReservasView.as_view(), name="agenda-reservas"),
     path("reservas/disponibilidade/opcoes/", OpcoesDisponibilidadeView.as_view(), name="opcoes-disponibilidade"),
     path("relatorios/uso/", RelatorioUsoView.as_view(), name="relatorio-uso"),

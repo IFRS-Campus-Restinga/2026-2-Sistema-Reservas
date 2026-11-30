@@ -7,6 +7,9 @@ import { CheckCircle2, Clock3 } from 'lucide-react';
 
 import Modal from '../Administracao/Modal/Modal';
 import Botao from '../Botao/Botao';
+import BotaoGuia from '../Guia/BotaoGuia';
+import { useGuiaAutomatico } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 import CalendarioReserva from '../CalendarioReserva/CalendarioReserva';
 import CamposRecorrencia from '../CamposRecorrencia/CamposRecorrencia';
 import { atualizarReservaVeiculo, consultarDisponibilidadeVeiculo, criarReservaVeiculo } from '../../services/reservasVeiculos';
@@ -61,6 +64,8 @@ function ReservaVeiculoModal({
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
+  useGuiaAutomatico(GUIA.RESERVA_VEICULO, aberto && !reservaEdicao);
   const [veiculoId, setVeiculoId] = useState('');
   const consultaVeiculo = useListaPaginada('/api/veiculos/', { id: veiculoId }, aberto && Boolean(veiculoId));
   const [titulo, setTitulo] = useState('');
@@ -303,6 +308,8 @@ function ReservaVeiculoModal({
       aoFechar={enviando ? undefined : aoFechar}
     >
       <form className={styles.formulario} onSubmit={enviar}>
+        <BotaoGuia guia={GUIA.RESERVA_VEICULO} rotulo="Como reservar?" comTexto />
+
         <div className={styles.aviso}>
           <CheckCircle2 size={16} />
           A disponibilidade será confirmada ao salvar.
@@ -314,7 +321,7 @@ function ReservaVeiculoModal({
             onChange={(evento) => setTitulo(evento.target.value)} />
         </label>
 
-        <label>
+        <label data-guia="vei-veiculo">
           Veículo
           <SelectRemoto url="/api/veiculos/" ativo={aberto}
             filtros={{ status: 'ATIVO', page_size: 100 }} mostrarBusca={false}
@@ -322,7 +329,7 @@ function ReservaVeiculoModal({
             aoAlterar={(valor) => { setVeiculoId(valor); setData(''); setDataRetorno(''); setHorarioInicio(''); setHorarioFim(''); setDisponivel(null); }} />
         </label>
 
-        <div className={styles.campo}>
+        <div className={styles.campo} data-guia="vei-periodo">
           <span>Período da reserva</span>
           <CalendarioReserva
             mes={mesSaida}
@@ -344,7 +351,7 @@ function ReservaVeiculoModal({
           </small>
         </div>
 
-        <div className={styles.horarios}>
+        <div className={styles.horarios} data-guia="vei-horarios">
           <label>
             Horário de retirada
             <select required value={horarioInicio} onChange={(evento) => {
@@ -381,7 +388,7 @@ function ReservaVeiculoModal({
         )}
 
         {!reservaEdicao && (
-          <div className={styles.recorrencia}>
+          <div className={styles.recorrencia} data-guia="vei-recorrencia">
             <CamposRecorrencia
               ativa={recorrente}
               aoAlternar={setRecorrente}
@@ -410,7 +417,7 @@ function ReservaVeiculoModal({
             placeholder="Ex.: Visita técnica"
             onChange={(evento) => setFinalidade(evento.target.value)} />
         </label>
-        <label>
+        <label data-guia="vei-ocupantes">
           Ocupantes, incluindo motorista
           <input required type="number" min={1} max={veiculo?.capacidade || 1}
             value={ocupantes} onChange={(evento) => setOcupantes(Number(evento.target.value))} />
@@ -425,7 +432,7 @@ function ReservaVeiculoModal({
 
         <AlertBanner tipo="erro" mensagem={erro} />
 
-        <div className={styles.acoes}>
+        <div className={styles.acoes} data-guia="vei-acoes">
           <Botao titulo="Cancelar" estilo="secundario" aoClicar={() => controleModal.current?.fechar()} desabilitado={enviando} />
           <Botao tipo="submit" desabilitado={enviando || verificando}
             titulo={

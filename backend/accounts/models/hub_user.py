@@ -18,6 +18,8 @@ class HubUser(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=False, verbose_name="Status")
     is_staff = models.BooleanField(default=False, verbose_name="Membro da equipe")
     sincronizado_em = models.DateTimeField(auto_now=True, verbose_name="Última sincronização")
+    # Ids dos guias de uso (tour) que o usuário já concluiu ou pulou. Não vem do HUB.
+    guias_vistos = models.JSONField(default=list, blank=True, verbose_name="Guias vistos")
 
     objects = HubUserManager()
 

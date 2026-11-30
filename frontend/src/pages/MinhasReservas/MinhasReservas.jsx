@@ -29,6 +29,8 @@ import { statusReservaApresentado, SITUACAO_RESERVA_LABEL } from '../../utils/re
 import { ehAdministrador, podeReservarModalidade } from '../../utils/permissoes';
 import styles from './MinhasReservas.module.css';
 import SkeletonListaItens from '../../components/Skeleton/SkeletonListaItens';
+import { useGuiaAutomatico, useGuiaDaTela } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 
 const STATUS_ALTERAVEIS = {
   recurso_geral: ['PENDENTE', 'CONFIRMADA', 'AGUARDANDO_TERMO'],
@@ -94,6 +96,12 @@ function MinhasReservas() {
     data_fim: periodo.fim,
     agrupar_recorrencias: true,
   });
+  // Espera a lista carregar a primeira vez para o passo "Suas reservas" apontar para a primeira reserva.
+  // Depois não volta para false, senão trocar um filtro no meio do guia fecharia o guia.
+  const [listaCarregada, setListaCarregada] = useState(false);
+  if (!carregando && !listaCarregada) setListaCarregada(true);
+  useGuiaDaTela(GUIA.MINHAS_RESERVAS);
+  useGuiaAutomatico(GUIA.MINHAS_RESERVAS, listaCarregada);
   const filtrando = Boolean(busca.trim()) || filtroTipo !== 'todos' || filtroStatus !== 'todos'
     || Boolean(periodo.inicio) || Boolean(periodo.fim);
   const recursos = reservas.map((item) => item.recurso_detalhe).filter(Boolean);
@@ -437,7 +445,7 @@ function MinhasReservas() {
       <AlertBanner mensagem={aviso} aoFechar={() => setAviso('')} />
       <AlertBanner tipo="erro" mensagem={erro} />
 
-      <section className={styles.lista} aria-label="Minhas reservas">
+      <section className={styles.lista} aria-label="Minhas reservas" data-guia="minhas-reservas-lista">
         {carregando && <SkeletonListaItens variante="reserva" quantidade={6} rotulo="Carregando reservas..." />}
 
         {!carregando && ordenadas.length === 0 && (

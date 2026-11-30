@@ -25,6 +25,9 @@ import {
 } from '../../utils/recorrencia';
 import AlertBanner from '../AlertBanner/AlertBanner';
 import { mensagemDeErro } from '../../utils/erros';
+import BotaoGuia from '../Guia/BotaoGuia';
+import { useGuiaAutomatico } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 import styles from './ReservaAreaModal.module.css';
 
 // Término sugerido: uma hora depois do início, limitado ao último horário da lista
@@ -48,6 +51,8 @@ function ReservaAreaModal({
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
+  useGuiaAutomatico(GUIA.RESERVA_AREA, aberto && !reservaEdicao);
   const acompanhantePadrao = ['servidor', 'admin'].includes(usuario?.papel) ? usuario.id : '';
   const [areaId, setAreaId] = useState('');
   const [blocoId, setBlocoId] = useState('');
@@ -271,6 +276,8 @@ function ReservaAreaModal({
         className="d-flex flex-column gap-3"
         onSubmit={enviar}
       >
+        <BotaoGuia guia={GUIA.RESERVA_AREA} rotulo="Como reservar?" comTexto />
+
         <Alert variant="success" className="d-flex align-items-center gap-2 py-2 mb-0">
           <CheckCircle2 size={16} />
           A reserva será validada ao salvar.
@@ -287,7 +294,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-bloco">
           <Form.Label>Bloco</Form.Label>
           <SelectRemoto url="/api/blocos/" ativo={aberto}
             filtros={{ page_size: 100 }} mostrarBusca={false}
@@ -297,7 +304,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-area">
           <Form.Label>Área</Form.Label>
           <SelectRemoto url="/api/areas/" ativo={aberto && Boolean(blocoId)}
             filtros={{ disponiveis: true, bloco: blocoId, page_size: 100 }} mostrarBusca={false}
@@ -312,7 +319,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-calendario">
           <Form.Label>Escolha um dia disponível</Form.Label>
           <CalendarioReserva
             mes={mes}
@@ -343,7 +350,7 @@ function ReservaAreaModal({
 
         {aula ? (
           <>
-            <Form.Group>
+            <Form.Group data-guia="area-turno">
               <Form.Label>Turno</Form.Label>
               <div className="btn-group w-100" role="group" aria-label="Turno">
                 {Object.entries(TURNO_LABEL).map(([valorTurno, rotulo]) => (
@@ -363,7 +370,7 @@ function ReservaAreaModal({
               </div>
             </Form.Group>
 
-            <Form.Group>
+            <Form.Group data-guia="area-periodos">
               <Form.Label>Período</Form.Label>
               <div className="row row-cols-2 row-cols-sm-3 g-2">
                 {periodosDoTurno.map((periodo) => (
@@ -382,7 +389,7 @@ function ReservaAreaModal({
             </Form.Group>
           </>
         ) : (
-          <div className="row g-3">
+          <div className="row g-3" data-guia="area-horarios">
             <Form.Group className="col-6">
               <Form.Label>Início</Form.Label>
               <Form.Select
@@ -416,19 +423,21 @@ function ReservaAreaModal({
         )}
 
         {!reservaEdicao && (
-          <CamposRecorrencia
-            ativa={recorrente}
-            aoAlternar={setRecorrente}
-            tipo={tipoRecorrencia}
-            aoAlterarTipo={setTipoRecorrencia}
-            dataFim={dataFimRecorrencia}
-            aoAlterarDataFim={setDataFimRecorrencia}
-            dataInicio={data}
-            conflitos={falhaAtual?.conflitos}
-            datasConflitantes={falhaAtual?.datas}
-            aoPularConflitos={() => salvar({ pularConflitos: true })}
-            desabilitado={enviando}
-          />
+          <div data-guia="area-recorrencia">
+            <CamposRecorrencia
+              ativa={recorrente}
+              aoAlternar={setRecorrente}
+              tipo={tipoRecorrencia}
+              aoAlterarTipo={setTipoRecorrencia}
+              dataFim={dataFimRecorrencia}
+              aoAlterarDataFim={setDataFimRecorrencia}
+              dataInicio={data}
+              conflitos={falhaAtual?.conflitos}
+              datasConflitantes={falhaAtual?.datas}
+              aoPularConflitos={() => salvar({ pularConflitos: true })}
+              desabilitado={enviando}
+            />
+          </div>
         )}
 
         <Form.Check
@@ -483,7 +492,7 @@ function ReservaAreaModal({
 
         <AlertBanner tipo="erro" mensagem={erro} />
 
-        <div className={styles.acoes}>
+        <div className={styles.acoes} data-guia="area-acoes">
           <Botao
             titulo="Cancelar"
             estilo="secundario"
