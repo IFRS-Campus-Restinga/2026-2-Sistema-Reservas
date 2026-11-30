@@ -31,6 +31,7 @@ from api.services.reserva_veiculo_service import (
 )
 from api.services.termo_service import invalidar_termo_apos_edicao
 from api.validators.reserva_area_validator import (
+    cancelar_conflitos_por_prioridade_aula,
     validar_area_ativa,
     validar_autorizacao,
     validar_disponibilidade_area,
@@ -57,6 +58,7 @@ class ModalidadeRecorrencia:
     validar_ocorrencia: Callable
     antecedencia: Callable = lambda usuario: timedelta(0)
     apos_edicao: Callable = lambda reserva, dados: None
+    apos_salvar: Callable = lambda reserva, ator: None
     campos_criacao: dict = field(default_factory=dict)
     margem_entre_ocorrencias: timedelta | None = None
     status_alteraveis: tuple = (StatusReserva.PENDENTE, StatusReserva.CONFIRMADA)
@@ -98,6 +100,7 @@ RECORRENCIA_AREA = ModalidadeRecorrencia(
     entidade_auditoria=EntidadeAuditoria.RECORRENCIA_RESERVA_AREA,
     validar_previa=lambda dados: validar_area_ativa(dados["area"]),
     validar_ocorrencia=_validar_ocorrencia_area,
+    apos_salvar=cancelar_conflitos_por_prioridade_aula,
     campos_criacao={"status": StatusReserva.CONFIRMADA},
 )
 
@@ -339,12 +342,13 @@ def criar_reservas_recorrentes(modalidade, usuario, dados, dados_recorrencia):
     )
 
     for ocorrencia in ocorrencias_reservadas:
-        modalidade.modelo.objects.create(
+        reserva = modalidade.modelo.objects.create(
             **ocorrencia,
             **modalidade.campos_criacao,
             usuario=usuario,
             recorrencia=recorrencia,
         )
+        modalidade.apos_salvar(reserva, usuario)
 
     return recorrencia, datas_puladas
 
@@ -409,8 +413,9 @@ def editar_recorrencia(modalidade, recorrencia, ator, dados_edicao):
     for serializer in serializers:
         antes = foto(serializer.instance)
         modalidade.apos_edicao(serializer.instance, serializer.validated_data)
-        serializer.save()
-        alteradas.append((serializer.instance, antes))
+        reserva = serializer.save()
+        modalidade.apos_salvar(reserva, ator)
+        alteradas.append((reserva, antes))
 
     return alteradas
 

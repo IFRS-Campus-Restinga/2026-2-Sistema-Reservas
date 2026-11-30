@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
+from accounts.enumerations import Papel
 from api.enumerations import StatusRecurso
 from api.enumerations.tipo_recurso_reservavel import TipoRecursoReservavel
 from api.models.area_model import Area
@@ -13,6 +14,7 @@ from api.models.reserva_recurso_geral_model import ReservaRecursoGeral
 from api.models.reserva_veiculo_model import ReservaVeiculo
 from api.models.veiculo_model import Veiculo
 from api.services.reserva_veiculo_service import MARGEM_ENTRE_RESERVAS, STATUS_RESERVAS_ABERTAS
+from api.permissions.regras_comuns import usuario_e_admin
 from api.permissions.regras_reserva import pode_reservar
 from api.validators.reserva_recurso_geral_validator import STATUS_RESERVAS_ATIVAS
 
@@ -60,16 +62,23 @@ def _opcoes(intervalos_bloqueados, quantidade_disponivel=None):
     return resultado
 
 
-def opcoes_area(recurso_id, ano, mes, excluir_reserva=None, usuario=None):
+def opcoes_area(recurso_id, ano, mes, excluir_reserva=None, usuario=None, aula=False):
     area = Area.objects.get(pk=recurso_id)
     if area.status != StatusRecurso.ATIVO or not area.disponibilidade:
         return {}
+    pode_aula = aula and (
+        usuario is None
+        or usuario_e_admin(usuario)
+        or getattr(usuario, 'papel', None) == Papel.SERVIDOR
+    )
     datas = [dia for dia in _datas_do_mes(ano, mes) if usuario is None or pode_reservar(
         usuario, TipoRecursoReservavel.AREA, data=dia,
     )]
     intervalos = {dia: [] for dia in datas}
     reservas = reservas_ativas_area(area, datas, excluir_reserva)
     for reserva in reservas:
+        if pode_aula and not reserva.aula and reserva.celula_timetable_id is None:
+            continue
         intervalos[reserva.data].append((
             datetime.combine(reserva.data, reserva.horario_inicio),
             datetime.combine(reserva.data, reserva.horario_fim),

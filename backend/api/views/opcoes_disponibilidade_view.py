@@ -28,8 +28,9 @@ class OpcoesDisponibilidadeView(APIView):
         except (TypeError, ValueError):
             raise ValidationError({'detail': 'Informe tipo, recurso e mês válidos.'})
 
+        aula = parametros.get('aula') == 'true'
         consultas = {
-            'AREA': lambda: opcoes_area(recurso, ano, mes, excluir, request.user),
+            'AREA': lambda: opcoes_area(recurso, ano, mes, excluir, request.user, aula=aula),
             'VEICULO': lambda: opcoes_veiculo(recurso, ano, mes, excluir, request.user),
             'RECURSO_GERAL': lambda: opcoes_recurso_geral(recurso, ano, mes, quantidade, excluir, request.user),
         }

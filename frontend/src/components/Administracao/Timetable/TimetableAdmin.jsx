@@ -51,9 +51,14 @@ function TimetableAdmin() {
       setSincronizando(true);
       setAviso(null);
       const resultado = await syncTimetable();
-      const detalhe = resultado?.total_reservas
-        ? ` (${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas)`
-        : '';
+      const partes = [];
+      if (resultado?.total_reservas) {
+        partes.push(`${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas`);
+      }
+      if (resultado?.reservas_canceladas > 0) {
+        partes.push(`${resultado.reservas_canceladas} reserva(s) avulsa(s) conflitante(s) cancelada(s)`);
+      }
+      const detalhe = partes.length ? ` (${partes.join(', ')})` : '';
       setAviso({ tipo: 'sucesso', mensagem: `Grade horária sincronizada com sucesso com o EduPage!${detalhe}` });
     } catch (err) {
       console.error(err);

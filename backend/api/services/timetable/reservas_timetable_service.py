@@ -3,16 +3,19 @@ import uuid
 from datetime import datetime, timedelta
 from django.db import transaction
 from django.db.models import Count
+from django.utils import timezone
 
 from accounts.enumerations import Papel
 from accounts.models.hub_user import HubUser
 from api.enumerations import TipoRecorrencia
+from api.enumerations.auditoria_enumerations import AcaoAuditoria, EntidadeAuditoria
 from api.enumerations.status_reserva import StatusReserva
 from api.enumerations.tipo_reserva import TipoReserva
 from api.enumerations.timetable_enumerations.dia_semana_enum import DiaSemana
 from api.models.recorrencia_model import Recorrencia
 from api.models.reserva_area_model import ReservaArea
 from api.models.timetable.celula_timetable_model import CelulaTimetable
+from api.services.notificacao_service import criar_notificacao_cancelamento
 
 
 MAPA_DIAS_SEMANA = {
@@ -161,6 +164,82 @@ class ReservasTimetableService:
             total_criadas += 1
 
         return total_criadas
+
+    @classmethod
+    @transaction.atomic
+    def cancelar_reservas_conflitantes(cls, celulas, usuario_responsavel=None):
+        """
+        Cancela reservas de área manuais futuras (não pertencentes à Timetable)
+        que conflitem com alguma aula da grade horária no período letivo vigente.
+        """
+        if not celulas:
+            return 0
+
+        if usuario_responsavel is None:
+            usuario_responsavel = cls.obter_usuario_responsavel()
+
+        from api.services.auditoria import foto, registrar_auditoria
+
+        celulas_por_area = {}
+        for celula in celulas:
+            if not celula.area_id or not celula.periodo_letivo:
+                continue
+            celulas_por_area.setdefault(celula.area_id, []).append(celula)
+
+        if not celulas_por_area:
+            return 0
+
+        hoje = timezone.localdate()
+        reservas_manuais = (
+            ReservaArea.objects.select_for_update()
+            .select_related("usuario", "area")
+            .filter(
+                celula_timetable__isnull=True,
+                status__in=[StatusReserva.PENDENTE, StatusReserva.CONFIRMADA],
+                area_id__in=list(celulas_por_area.keys()),
+                data__gte=hoje,
+            )
+        )
+
+        agora = timezone.now()
+        canceladas = 0
+        for reserva in reservas_manuais:
+            for celula in celulas_por_area.get(reserva.area_id, ()):
+                weekday_alvo = MAPA_DIAS_SEMANA.get(celula.dia_semana)
+                periodo = celula.periodo_letivo
+                if weekday_alvo is None or not periodo.data_inicio or not periodo.data_fim:
+                    continue
+                if not (periodo.data_inicio <= reserva.data <= periodo.data_fim):
+                    continue
+                if reserva.data.weekday() != weekday_alvo:
+                    continue
+                if not (reserva.horario_inicio < celula.horario_fim and reserva.horario_fim > celula.horario_inicio):
+                    continue
+
+                antes = foto(reserva)
+                turma = celula.turma or "Geral"
+                reserva.status = StatusReserva.CANCELADA
+                reserva.motivo_cancelamento = (
+                    f"Prioridade de aula regular da grade horária: {celula.disciplina} ({turma})."
+                )[:500]
+                reserva.cancelada_em = agora
+                reserva.cancelada_por = usuario_responsavel
+                reserva.save(update_fields=["status", "motivo_cancelamento", "cancelada_em", "cancelada_por"])
+
+                registrar_auditoria(
+                    usuario_responsavel,
+                    AcaoAuditoria.CANCELAR,
+                    reserva,
+                    antes=antes,
+                    depois=foto(reserva),
+                    entidade=EntidadeAuditoria.RESERVA_AREA,
+                    descricao=f"Cancelamento automático por prioridade da grade horária ({celula.disciplina})",
+                )
+                criar_notificacao_cancelamento(reserva)
+                canceladas += 1
+                break
+
+        return canceladas
 
     @classmethod
     def garantir_apenas_reservas_base(cls):

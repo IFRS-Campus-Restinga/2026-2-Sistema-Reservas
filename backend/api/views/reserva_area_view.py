@@ -23,7 +23,11 @@ from api.services.notificacao_service import (
     criar_notificacao_alteracao_por_terceiro,
     criar_notificacao_cancelamento_por_terceiro,
 )
-from api.validators.reserva_area_validator import validar_autorizacao, validar_disponibilidade_area
+from api.validators.reserva_area_validator import (
+    cancelar_conflitos_por_prioridade_aula,
+    validar_autorizacao,
+    validar_disponibilidade_area,
+)
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.services.auditoria import foto, registrar_auditoria
 from hub_integrations.authentication import HubJWTAuthenticationOpcional
@@ -123,7 +127,8 @@ class ReservaAreaListCreateView(APIView):
 
             validar_autorizacao(request.user, dados)
             validar_disponibilidade_area(dados)
-            serializer.save(usuario=request.user, status=StatusReserva.CONFIRMADA)
+            reserva = serializer.save(usuario=request.user, status=StatusReserva.CONFIRMADA)
+            cancelar_conflitos_por_prioridade_aula(reserva, ator=request.user)
 
         return Response(
             serializer.data,
@@ -208,7 +213,7 @@ class ReservaAreaDetailView(APIView):
 
             dados = {
                 campo: getattr(reserva, campo)
-                for campo in ("area", "data", "horario_inicio", "horario_fim")
+                for campo in ("area", "data", "horario_inicio", "horario_fim", "aula")
             }
 
             dados.update(serializer.validated_data)
@@ -227,11 +232,17 @@ class ReservaAreaDetailView(APIView):
 
             dados["area"] = areas[dados["area"].pk]
 
-            validar_autorizacao(reserva.usuario, dados)
+            validar_autorizacao(
+                reserva.usuario,
+                dados,
+                ator=request.user,
+                validar_aula=bool(serializer.validated_data.get("aula")),
+            )
             validar_disponibilidade_area(dados, excluir_reserva=reserva.pk)
 
             serializer.validated_data["area"] = dados["area"]
-            serializer.save()
+            reserva = serializer.save()
+            cancelar_conflitos_por_prioridade_aula(reserva, ator=request.user)
             registrar_auditoria(request.user, AcaoAuditoria.EDITAR, reserva, antes=antes, depois=foto(reserva))
             if request.user.pk != reserva.usuario_id:
                 criar_notificacao_alteracao_por_terceiro(reserva, ator=request.user)

@@ -73,6 +73,9 @@ class TimetableView(APIView):
                 total_reservas = ReservasTimetableService.gerar_reservas_das_celulas(
                     celulas_salvas, usuario=request.user
                 )
+                reservas_canceladas = ReservasTimetableService.cancelar_reservas_conflitantes(
+                    celulas_salvas
+                )
 
                 registrar_auditoria(
                     request.user,
@@ -82,6 +85,7 @@ class TimetableView(APIView):
                     depois={
                         "total_aulas": len(celulas_salvas),
                         "total_reservas": total_reservas,
+                        "reservas_canceladas": reservas_canceladas,
                     },
                 )
 
@@ -92,6 +96,7 @@ class TimetableView(APIView):
                     "mensagem": "Timetable sincronizada com sucesso com o EduPage.",
                     "total_aulas": len(celulas_salvas),
                     "total_reservas": total_reservas,
+                    "reservas_canceladas": reservas_canceladas,
                     "ultima_sincronizacao": instante.isoformat(),
                 },
                 status=status.HTTP_200_OK,

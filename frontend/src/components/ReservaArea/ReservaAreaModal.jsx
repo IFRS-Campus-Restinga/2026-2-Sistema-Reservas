@@ -53,7 +53,8 @@ function ReservaAreaModal({
   const controleModal = useRef(null);
   // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
   useGuiaAutomatico(GUIA.RESERVA_AREA, aberto && !reservaEdicao);
-  const acompanhantePadrao = ['servidor', 'admin'].includes(usuario?.papel) ? usuario.id : '';
+  const podeCriarAula = ['servidor', 'admin'].includes(usuario?.papel);
+  const acompanhantePadrao = podeCriarAula ? usuario.id : '';
   const [areaId, setAreaId] = useState('');
   const [blocoId, setBlocoId] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -114,6 +115,7 @@ function ReservaAreaModal({
   const disponibilidade = useDisponibilidadeReserva({
     tipo: 'AREA', recurso: areaId, mes,
     excluirReserva: reservaEdicao?.id,
+    aula: aula && podeCriarAula,
   }, aberto && Boolean(areaId));
   const horariosDoDia = disponibilidade.horarios[data] || [];
   const horariosInicioDisponiveis = HORARIOS.filter((horario) => horariosDoDia.includes(horario));
@@ -332,21 +334,23 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Check
-          type="checkbox"
-          id="aula"
-          className="border rounded-3 p-3"
-          checked={aula}
-          onChange={(evento) => setAula(evento.target.checked)}
-          label={
-            <div>
-              <span className="fw-medium">É uma reserva de aula</span>
-              <p className="text-muted small mb-0">
-                Usa períodos fixos.
-              </p>
-            </div>
-          }
-        />
+        {podeCriarAula && (
+          <Form.Check
+            type="checkbox"
+            id="aula"
+            className="border rounded-3 p-3"
+            checked={aula}
+            onChange={(evento) => setAula(evento.target.checked)}
+            label={
+              <div>
+                <span className="fw-medium">É uma reserva de aula</span>
+                <p className="text-muted small mb-0">
+                  Usa períodos fixos e tem prioridade sobre reservas avulsas.
+                </p>
+              </div>
+            }
+          />
+        )}
 
         {aula ? (
           <>

@@ -18,10 +18,10 @@ export function intervaloDisponivel(horarios, inicio, fim) {
   return limite > horaInicio * 60 + minutoInicio;
 }
 
-export default function useDisponibilidadeReserva({ tipo, recurso, mes, quantidade = 1, excluirReserva }, ativo = true) {
+export default function useDisponibilidadeReserva({ tipo, recurso, mes, quantidade = 1, excluirReserva, aula = false }, ativo = true) {
   const mesConsulta = chaveMes(mes);
   const [estado, setEstado] = useState({ chave: '', horarios: {}, erro: '' });
-  const chave = JSON.stringify([tipo, recurso, mesConsulta, quantidade, excluirReserva]);
+  const chave = JSON.stringify([tipo, recurso, mesConsulta, quantidade, excluirReserva, aula]);
 
   useEffect(() => {
     if (!ativo || !recurso) return;
@@ -29,13 +29,14 @@ export default function useDisponibilidadeReserva({ tipo, recurso, mes, quantida
     consultarOpcoesDisponibilidade({
       tipo, recurso, mes: mesConsulta, quantidade,
       ...(excluirReserva ? { excluir_reserva: excluirReserva } : {}),
+      ...(aula ? { aula: 'true' } : {}),
     }, controle.signal)
       .then((dados) => setEstado({ chave, horarios: dados.horarios || {}, erro: '' }))
       .catch((falha) => {
         if (!controle.signal.aborted) setEstado({ chave, horarios: {}, erro: mensagemDeErro(falha, 'Não foi possível consultar a disponibilidade.') });
       });
     return () => controle.abort();
-  }, [ativo, tipo, recurso, mesConsulta, quantidade, excluirReserva, chave]);
+  }, [ativo, tipo, recurso, mesConsulta, quantidade, excluirReserva, aula, chave]);
 
   const atual = estado.chave === chave;
   return useMemo(() => ({

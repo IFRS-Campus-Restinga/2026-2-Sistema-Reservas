@@ -68,26 +68,29 @@ def criar_notificacao_confirmacao(reserva):
     return notificacao
 
 def criar_notificacao_cancelamento(reserva):
-    if not recebe_no_sistema(reserva.usuario, TipoNotificacao.CANCELAMENTO_RESERVA):
-        return None
+    motivo = (getattr(reserva, "motivo_cancelamento", None) or "").strip()
+    mensagem = f'Sua reserva "{reserva.nome}" foi cancelada.'
+    if motivo:
+        mensagem = f'{mensagem} Motivo: {motivo}'
+    else:
+        mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pelo administrador.'
 
-    notificacao, _ = Notificacao.objects.get_or_create(
+    return _registrar_notificacao(
         usuario=reserva.usuario,
         reserva=reserva,
         tipo=TipoNotificacao.CANCELAMENTO_RESERVA,
-        defaults={
-            "titulo": "Reserva cancelada",
-            "mensagem": f'Sua reserva "{reserva.nome}" foi cancelada pelo administrador.',
-        },
+        titulo="Reserva cancelada",
+        mensagem=mensagem,
     )
-
-    return notificacao
 
 
 def criar_notificacao_cancelamento_por_terceiro(reserva, ator):
     """Notifica o dono da reserva quando ela é cancelada por um administrador."""
     nome_ator = getattr(ator, 'nome', None) or getattr(ator, 'email', None) or 'administrador'
+    motivo = (getattr(reserva, "motivo_cancelamento", None) or "").strip()
     mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pela administração ({nome_ator}).'
+    if motivo:
+        mensagem = f'{mensagem} Motivo: {motivo}'
 
     return _registrar_notificacao(
         usuario=reserva.usuario,
