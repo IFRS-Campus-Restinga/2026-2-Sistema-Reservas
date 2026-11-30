@@ -1,3 +1,5 @@
+"""Views de consulta, edição e cancelamento de séries de reservas recorrentes."""
+
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -8,7 +10,10 @@ from rest_framework.views import APIView
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.enumerations.status_reserva import StatusReserva
 from api.models.recorrencia_model import Recorrencia
-from api.permissions.reserva_permissions import PodeGerenciarReserva
+from api.permissions.reserva_permissions import (
+    PodeGerenciarReserva,
+    validar_autorizacao_cancelamento,
+)
 from api.services.auditoria import foto, foto_agrupada, registrar_auditoria
 from api.services.notificacao_service import (
     criar_notificacao_alteracao_por_terceiro,
@@ -87,6 +92,7 @@ class RecorrenciaReservaDetailView(BuscarObjetoComPermissaoMixin, APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
+                validar_autorizacao_cancelamento(request.user, recorrencia)
                 canceladas = cancelar_recorrencia(modalidade, recorrencia, request.user)
                 registrar_auditoria_recorrencia(
                     request.user, AcaoAuditoria.CANCELAR, recorrencia, canceladas, modalidade.entidade_auditoria

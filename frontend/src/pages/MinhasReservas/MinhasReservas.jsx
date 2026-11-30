@@ -1,3 +1,6 @@
+/**
+ * Página de listagem e gerenciamento das reservas do próprio usuário.
+ */
 import { TIPO_RECORRENCIA_LABEL } from '../../utils/recorrencia';
 import useListaPaginada from '../../hooks/useListaPaginada';
 import Paginacao from '../../components/Administracao/Paginacao/Paginacao';
@@ -227,6 +230,12 @@ function MinhasReservas() {
     return podeAlterar(reserva) && podeEditarPorPermissao(reserva);
   }
 
+  function podeCancelar(reserva) {
+    if (!podeAlterar(reserva)) return false;
+    if (reserva?.modalidade !== 'veiculo') return podeEditarPorPermissao(reserva);
+    return true;
+  }
+
   function motivoIndisponivel(reserva) {
     if (!reserva) return '';
     const statusAberto = (STATUS_ALTERAVEIS[reserva.modalidade] || []).includes(reserva.status);
@@ -235,9 +244,13 @@ function MinhasReservas() {
       if (!ehAdministrador(usuario) && !podeAlterar(reserva)) {
         return 'O prazo para editar ou cancelar encerrou uma hora antes da retirada.';
       }
+      if (!podeEditarPorPermissao(reserva)) {
+        return 'Você não possui mais autorização vigente para editar esta reserva.';
+      }
+      return '';
     }
     if (statusAberto && !podeEditarPorPermissao(reserva)) {
-      return 'Você não possui mais autorização vigente para editar esta reserva.';
+      return 'Você não possui mais autorização vigente para editar ou cancelar esta reserva.';
     }
     return '';
   }
@@ -328,7 +341,7 @@ function MinhasReservas() {
   }
 
   function podeGerenciarRecorrencia(reserva) {
-    return Boolean(reserva?.recorrencia && !reserva.celula_timetable && podeAlterar(reserva));
+    return Boolean(reserva?.recorrencia && !reserva.celula_timetable && podeEditar(reserva));
   }
 
   async function abrirRecorrencia(reserva) {
@@ -549,7 +562,7 @@ function MinhasReservas() {
           ) : null}
           detalhes={detalhesDaReserva(selecionada)}
           aoEditar={podeEditar(selecionada) ? () => abrirEdicao(selecionada) : undefined}
-          aoCancelar={podeAlterar(selecionada) ? cancelarSelecionada : undefined}
+          aoCancelar={podeCancelar(selecionada) ? cancelarSelecionada : undefined}
           aoGerenciarRecorrencia={
             podeGerenciarRecorrencia(selecionada)
               ? () => abrirRecorrencia(selecionada)

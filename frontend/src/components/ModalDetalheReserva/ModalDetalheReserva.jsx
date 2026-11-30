@@ -1,3 +1,6 @@
+/**
+ * Modal de exibição dos detalhes de uma reserva.
+ */
 import { useState } from 'react';
 import { CalendarCheck, Clock, Globe, Info, MapPin, Pencil, Repeat, Trash2, UserRound, X } from 'lucide-react';
 import useFocoModal from '../../hooks/useFocoModal';
@@ -25,6 +28,7 @@ function ModalDetalheReserva({
   exigeTermo = false,
   aoAtualizarTermo,
   administrativo = false,
+  somenteLeitura = false,
   acoesAdministrativas,
   conteudoExtra,
   aoEditar,
@@ -173,7 +177,7 @@ function ModalDetalheReserva({
           {!erro && <AlertBanner tipo="erro" mensagem={motivoAcoesIndisponiveis} />}
 
           {administrativo && acoesAdministrativas}
-          {!administrativo && (
+          {!administrativo && !somenteLeitura && (
             <div className={styles.acoes}>
               <Tooltip
                 texto={

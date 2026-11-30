@@ -1,3 +1,5 @@
+"""Serviço de criação e gerenciamento de notificações de reservas, termos e grupos."""
+
 from datetime import timedelta
 
 from django.utils import timezone
@@ -31,7 +33,7 @@ NOTIFICACOES_TERMO_OPERACIONAL = {
     },
 }
 
-# Qual documento cada tipo de notificação de termo se refere (usado pelo serializer).
+# qual documento cada tipo de notificação de termo se refere (usado pelo serializer)
 TIPO_TERMO_POR_NOTIFICACAO = {
     TipoNotificacao.TERMO_ENVIADO: TipoTermo.RESPONSABILIDADE,
     TipoNotificacao.TERMO_REENVIADO: TipoTermo.RESPONSABILIDADE,
@@ -83,12 +85,9 @@ def criar_notificacao_cancelamento(reserva):
 
 
 def criar_notificacao_cancelamento_por_terceiro(reserva, ator):
-    """Notifica o dono da reserva quando ela é cancelada por um administrador ou pelo criador do grupo."""
+    """Notifica o dono da reserva quando ela é cancelada por um administrador."""
     nome_ator = getattr(ator, 'nome', None) or getattr(ator, 'email', None) or 'administrador'
-    if usuario_e_admin(ator):
-        mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pela administração ({nome_ator}).'
-    else:
-        mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pelo responsável do grupo ({nome_ator}).'
+    mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pela administração ({nome_ator}).'
 
     return _registrar_notificacao(
         usuario=reserva.usuario,
@@ -100,12 +99,9 @@ def criar_notificacao_cancelamento_por_terceiro(reserva, ator):
 
 
 def criar_notificacao_alteracao_por_terceiro(reserva, ator):
-    """Notifica o dono da reserva quando ela é alterada por um administrador ou pelo criador do grupo."""
+    """Notifica o dono da reserva quando ela é alterada por um administrador."""
     nome_ator = getattr(ator, 'nome', None) or getattr(ator, 'email', None) or 'administrador'
-    if usuario_e_admin(ator):
-        mensagem = f'Sua reserva "{reserva.nome}" foi alterada pela administração ({nome_ator}).'
-    else:
-        mensagem = f'Sua reserva "{reserva.nome}" foi alterada pelo responsável do grupo ({nome_ator}).'
+    mensagem = f'Sua reserva "{reserva.nome}" foi alterada pela administração ({nome_ator}).'
 
     return _registrar_notificacao(
         usuario=reserva.usuario,
