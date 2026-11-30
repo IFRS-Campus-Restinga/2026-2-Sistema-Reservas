@@ -7,6 +7,7 @@ from api.pagination import PaginacaoPadrao
 from api.permissions.regras_comuns import SomenteAdmin
 from api.serializers.reserva_serializer import ReservaSerializer
 from api.services.filtros_listagem import filtrar_periodo_reservas, ids_do_parametro
+from api.services.timetable.reservas_timetable_service import ReservasTimetableService
 from .view_helpers import listar_agrupado_por_recorrencia
 
 
@@ -14,6 +15,7 @@ class ReservasAdminListView(APIView):
     permission_classes = [SomenteAdmin]
 
     def get(self, request):
+        ReservasTimetableService.garantir_apenas_reservas_base()
         busca = request.query_params.get('busca', '').strip()
         tipo = request.query_params.get('tipo', 'todos')
 
@@ -23,6 +25,7 @@ class ReservasAdminListView(APIView):
                 'usuario',
                 'recorrencia',
                 'reservaarea__area__bloco',
+                'reservaarea__celula_timetable__periodo_letivo',
                 'reservaveiculo__veiculo',
                 'reservarecursogeral__recurso_geral__tipo_recurso',
             )
