@@ -77,7 +77,9 @@ def validar_reserva_aberta(reserva):
 
 
 def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
-    termos = list(reserva.termos.filter(tipo=tipo).select_related('enviado_por', 'validado_por').all())
+    termos = list(reserva.termos.filter(tipo=tipo).select_related(
+        'enviado_por', 'validado_por', 'documento_gerado',
+    ).all())
     atual = next((termo for termo in termos if termo.atual), None)
 
     def dados(termo):
@@ -118,12 +120,13 @@ def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
             pode_operar = False
 
     documento = None
+    dados_reserva = None
     if tipo != TipoTermo.RESPONSABILIDADE and pode_operar:
-        from api.services.documento_veiculo_service import obter_documento
-        documento = obter_documento(reserva, tipo)
+        from api.services.documento_veiculo_service import buscar_documento_atual
+        documento, dados_reserva = buscar_documento_atual(reserva, tipo)
     return {
         'documento_id': str(documento.pk) if documento else None,
-        'dados_reserva': documento.dados if documento else None,
+        'dados_reserva': dados_reserva,
         'liberada_em': liberacao_ocorrencia(reserva.reservaveiculo) if hasattr(reserva, 'reservaveiculo') else None,
         'reserva': reserva.pk, 'status_reserva': reserva.status,
         'status': status,

@@ -2,6 +2,7 @@ from io import BytesIO
 from api.services.fluxo_veiculo_service import exigir_acesso_documento, pode_autorizar_veiculo
 from api.services.documento_veiculo_service import obter_documento
 from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
+from django.db import transaction
 from django.db.models import Prefetch, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -82,7 +83,7 @@ class TermoReservaView(APIView):
         return Response(resumo_termo(self.obter_reserva(request, pk), request.user))
 
     def post(self, request, pk):
-        with escrita_fluxo_veiculo():
+        with transaction.atomic():
             reserva = self.obter_reserva(request, pk, bloquear=True)
             enviar_termo(reserva, request.user, request.FILES.get('arquivo'))
             return Response(resumo_termo(reserva, request.user), status=201)
@@ -166,7 +167,7 @@ class AnaliseTermoView(APIView):
     def post(self, request, pk):
         serializer = AnaliseTermoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with escrita_fluxo_veiculo():
+        with transaction.atomic():
             reserva = get_object_or_404(Reserva.objects.select_for_update(), pk=pk)
             dados = serializer.validated_data
             analisar_termo(reserva, dados['termo_id'], request.user, dados['status'], dados['motivo'])
@@ -286,9 +287,8 @@ class SolicitacoesTermoView(APIView):
                 queryset = queryset.filter(termos__status=StatusTermo.PENDENTE)
         elif situacao == 'TERMO_EM_ANALISE' and documento is not None:
             queryset = queryset.filter(
+                filtro_situacao(situacao),
                 termos__tipo=documento,
-                termos__atual=True,
-                termos__status=StatusTermo.PENDENTE,
             ).distinct()
         else:
             filtro = filtro_situacao(situacao)

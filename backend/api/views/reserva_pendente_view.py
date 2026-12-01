@@ -1,4 +1,4 @@
-from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
+from api.services.fluxo_veiculo_service import escrita_reserva
 from .view_helpers import listar
 from api.permissions.regras_comuns import SomenteAdmin
 from django.shortcuts import get_object_or_404
@@ -52,7 +52,7 @@ class ConfirmarReservaView(APIView):
     permission_classes = [PodeConfirmarReserva]
 
     def post(self, request, pk):
-        with escrita_fluxo_veiculo():
+        with escrita_reserva(pk):
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -140,7 +140,7 @@ class CancelarReservaAdminView(APIView):
                 "motivo": "O motivo do cancelamento deve ter no máximo 500 caracteres."
             })
 
-        with escrita_fluxo_veiculo():
+        with escrita_reserva(pk):
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",

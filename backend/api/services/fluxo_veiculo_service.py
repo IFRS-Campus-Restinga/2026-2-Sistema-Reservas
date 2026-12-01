@@ -16,6 +16,20 @@ def escrita_fluxo_veiculo():
         yield
 
 
+@contextmanager
+def escrita_reserva(pk):
+    """Usa o lock global somente quando a reserva é de veículo."""
+    from api.models.reserva_veiculo_model import ReservaVeiculo
+
+    contexto = (
+        escrita_fluxo_veiculo()
+        if ReservaVeiculo.objects.filter(pk=pk).exists()
+        else transaction.atomic()
+    )
+    with contexto:
+        yield
+
+
 def pode_autorizar_veiculo(usuario):
     return usuario_e_admin(usuario) and AdministradorAutorizado.objects.filter(
         Q(master=True) | Q(setor__nome__iexact='Infraestrutura'), email__iexact=usuario.email,
