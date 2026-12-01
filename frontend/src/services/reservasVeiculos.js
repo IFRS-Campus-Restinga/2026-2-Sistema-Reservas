@@ -20,6 +20,19 @@ async function tratarResposta(resposta) {
 
 export const listarReservasVeiculos = (parametros, signal) => consultarPagina('/api/reservas/veiculos/', parametros, signal);
 
+export async function listarReservasVeiculosCalendario({ dataInicio, dataFim } = {}) {
+  const parametros = new URLSearchParams();
+
+  if (dataInicio) parametros.set('data_inicio', dataInicio);
+  if (dataFim) parametros.set('data_fim', dataFim);
+
+  const consulta = parametros.size ? `?${parametros}` : '';
+  const resposta = await fetch(`${URL}calendario/${consulta}`, {
+    credentials: 'include',
+  });
+  return tratarResposta(resposta);
+}
+
 export async function criarReservaVeiculo(dados) {
   const resposta = await fetch(URL, {
     method: 'POST',

@@ -60,6 +60,8 @@ function opcoesHorario(data, valorAtual = '') {
 function ReservaVeiculoModal({
   aberto,
   veiculoInicial,
+  dataInicial,
+  horarioInicial,
   reservaEdicao,
   aoFechar,
   aoReservar,
@@ -94,8 +96,8 @@ function ReservaVeiculoModal({
   useEffect(() => {
     if (!aberto) return;
 
-    const saida = reservaEdicao?.data || '';
-    const retorno = reservaEdicao?.data_devolucao_prevista || '';
+    const saida = reservaEdicao ? reservaEdicao.data || '' : dataInicial || '';
+    const retorno = reservaEdicao ? reservaEdicao.data_devolucao_prevista || '' : dataInicial || '';
     setVeiculoId(String(reservaEdicao?.veiculo || veiculoInicial?.id || ''));
     setTitulo(reservaEdicao?.nome || '');
     setDescricao(reservaEdicao?.descricao || '');
@@ -103,7 +105,9 @@ function ReservaVeiculoModal({
     setDataRetorno(retorno);
     setSelecionandoRetorno(false);
     setMesSaida(saida ? new Date(`${saida}T12:00:00`) : new Date());
-    setHorarioInicio(reservaEdicao?.horario_inicio?.slice(0, 5) || '');
+    setHorarioInicio(
+      reservaEdicao ? reservaEdicao.horario_inicio?.slice(0, 5) || '' : horarioInicial || ''
+    );
     setHorarioFim(reservaEdicao?.horario_fim?.slice(0, 5) || '');
     setDestino(reservaEdicao?.destino || '');
     setFinalidade(reservaEdicao?.finalidade || '');
@@ -118,7 +122,7 @@ function ReservaVeiculoModal({
     setFalhaRecorrencia(null);
     setDisponivel(null);
     setErro('');
-  }, [aberto, veiculoInicial, reservaEdicao]);
+  }, [aberto, veiculoInicial, dataInicial, horarioInicial, reservaEdicao]);
 
   const veiculo = consultaVeiculo.itens[0] || veiculoInicial;
   const disponibilidade = useDisponibilidadeReserva({
