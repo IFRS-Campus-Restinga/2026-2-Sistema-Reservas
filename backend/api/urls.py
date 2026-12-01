@@ -1,3 +1,4 @@
+from api.views.timetable_agendamento_view import TimetableAgendamentoView
 from django.urls import path
 from api.views.minhas_reservas_view import MinhasReservasListView, ResumoReservasView
 from api.views.recurso_geral_view import RecursoGeralListCreateView, RecursoGeralDetailView
@@ -84,6 +85,7 @@ urlpatterns = [
     path('areas/<int:pk>/', AreaDetailView.as_view(), name='area-detail'),
     path("veiculos/", VeiculoCreateView.as_view(), name="veiculo-list"),
     path("veiculos/<int:pk>/", VeiculoDetailView.as_view(), name="veiculo-detail"),
+    path('timetable/agendamento/', TimetableAgendamentoView.as_view(), name='timetable-agendamento'),
     path('timetable/', TimetableView.as_view(), name='timetable-list'),
     path('auditoria/', LogAuditoriaListView.as_view(), name='log-auditoria-list'),
     path('auditoria/<int:pk>/', LogAuditoriaDetailView.as_view(), name='log-auditoria-detail'),

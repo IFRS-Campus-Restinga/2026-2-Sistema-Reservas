@@ -5,6 +5,7 @@ import Select from '../../Select/Select';
 import AlertBanner from '../../AlertBanner/AlertBanner';
 import Tooltip from '../../Tooltip/Tooltip';
 import styles from './TimetableAdmin.module.css';
+import AgendamentoTimetable from './AgendamentoTimetable';
 import SkeletonGrade from '../../Skeleton/SkeletonGrade';
 
 const PERIODOS_MATRIZ = [
@@ -32,7 +33,7 @@ const DIAS_ROTULOS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex']; // Exatamente como na 
 // Função para mapear o ID do edupage (1 a 16) para a linha do CSS Grid (linha 1 é o cabeçalho)
 const getGridRowStart = (id) => id + 1;
 
-function TimetableAdmin() {
+function TimetableGrade() {
   const { timetableData, ultimaSincronizacao, isLoading, error, fetchTimetable, syncTimetable } = useTimetableStore();
   const [salaSelecionada, setSalaSelecionada] = useState('');
   const [sincronizando, setSincronizando] = useState(false);
@@ -52,12 +53,12 @@ function TimetableAdmin() {
       setAviso(null);
       const resultado = await syncTimetable();
       const detalhe = resultado?.total_reservas
-        ? ` (${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas)`
+        ? ` (${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas; ${resultado.total_canceladas ?? 0} reservas manuais canceladas)`
         : '';
       setAviso({ tipo: 'sucesso', mensagem: `Grade horária sincronizada com sucesso com o EduPage!${detalhe}` });
     } catch (err) {
       console.error(err);
-      setAviso({ tipo: 'erro', mensagem: 'Não foi possível sincronizar a grade horária.' });
+      setAviso({ tipo: 'erro', mensagem: err.response?.data?.erro || 'Não foi possível sincronizar a grade horária.' });
     } finally {
       setSincronizando(false);
     }
@@ -286,4 +287,10 @@ function TimetableAdmin() {
   );
 }
 
-export default TimetableAdmin;
+export default function TimetableAdmin() {
+  const ultimaSincronizacao = useTimetableStore(state => state.ultimaSincronizacao);
+  return <>
+    <AgendamentoTimetable ultimaSincronizacao={ultimaSincronizacao} />
+    <TimetableGrade />
+  </>;
+}

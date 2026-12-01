@@ -66,3 +66,5 @@ export const useTimetableStore = create((set, get) => {
     },
   };
 });
+
+export { api as timetableApi };
