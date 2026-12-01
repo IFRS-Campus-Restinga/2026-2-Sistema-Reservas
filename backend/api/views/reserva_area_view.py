@@ -1,3 +1,5 @@
+"""Views de listagem, criação, edição e cancelamento de reservas de área."""
+
 from .view_helpers import listar
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -8,13 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.enumerations.status_reserva import StatusReserva
-from api.enumerations.tipo_recurso_reservavel import TipoRecursoReservavel
 from api.models.area_model import Area
 from api.models.reserva_area_model import ReservaArea
 from api.permissions.regras_comuns import LeituraPublica, UsuarioAutenticado
 from api.permissions.reserva_permissions import (
     PodeGerenciarReserva,
-    validar_autorizacao_gerenciamento_grupo,
+    validar_autorizacao_cancelamento,
 )
 from api.serializers.reserva_area_serializer import ReservaAreaSerializer
 from api.services.recorrencia_service import RECORRENCIA_AREA, criar_reservas_recorrentes, serializar_recorrencia
@@ -179,6 +180,7 @@ class ReservaAreaDetailView(APIView):
                 set(request.data) == {"status"}
                 and request.data["status"] == StatusReserva.CANCELADA
             ):
+                validar_autorizacao_cancelamento(request.user, reserva)
                 reserva.status = StatusReserva.CANCELADA
                 reserva.cancelada_em = timezone.now()
                 reserva.cancelada_por = request.user
@@ -226,14 +228,6 @@ class ReservaAreaDetailView(APIView):
             dados["area"] = areas[dados["area"].pk]
 
             validar_autorizacao(reserva.usuario, dados)
-            validar_autorizacao_gerenciamento_grupo(
-                request.user,
-                reserva.usuario,
-                TipoRecursoReservavel.AREA,
-                None,
-                dados["data"],
-                dados["data"],
-            )
             validar_disponibilidade_area(dados, excluir_reserva=reserva.pk)
 
             serializer.validated_data["area"] = dados["area"]

@@ -1,3 +1,5 @@
+import copy
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Min
@@ -9,8 +11,9 @@ from rest_framework.response import Response
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.models.reserva_model import Reserva
 from api.pagination import PaginacaoPadrao
-from api.services.filtros_listagem import filtrar_listagem
+from api.services.filtros_listagem import filtrar_listagem, periodo_do_parametro
 from api.services.auditoria import foto, registrar_auditoria
+from api.services.timetable.reservas_timetable_service import ReservasTimetableService
 
 class BuscarObjetoComPermissaoMixin:
     queryset = None
@@ -40,14 +43,30 @@ def _data_fim(reserva):
 
 # Cada série vira um item: a próxima reserva em aberto, com as demais em "ocorrencias"
 def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
+    data_inicio, data_fim = periodo_do_parametro(request.query_params)
     grupos = {}
     for reserva in reservas:
+        area_reserva = getattr(reserva, 'reservaarea', None)
+        if area_reserva is not None and area_reserva.celula_timetable_id is not None:
+            chave = ('timetable', area_reserva.celula_timetable_id)
+            for projetada in ReservasTimetableService.projetar_reserva(area_reserva, data_inicio, data_fim):
+                ocorrencia = copy.copy(reserva)
+                ocorrencia.data = projetada.data
+                grupos.setdefault(chave, []).append(ocorrencia)
+            continue
         chave = ('serie', reserva.recorrencia_id) if reserva.recorrencia_id else ('reserva', reserva.pk)
         grupos.setdefault(chave, []).append(reserva)
     total_reservas = sum(len(grupo) for grupo in grupos.values())
     paginator = PaginacaoPadrao()
     pagina = paginator.paginate_queryset(list(grupos.values()), request)
-    ids_series = {grupo[0].recorrencia_id for grupo in pagina if grupo[0].recorrencia_id}
+    ids_series = {
+        grupo[0].recorrencia_id
+        for grupo in pagina
+        if grupo[0].recorrencia_id and not (
+            getattr(grupo[0], 'reservaarea', None) is not None
+            and grupo[0].reservaarea.celula_timetable_id is not None
+        )
+    }
     series = {
         resumo['recorrencia_id']: resumo
         for resumo in Reserva.objects.filter(recorrencia_id__in=ids_series).order_by()
@@ -61,7 +80,16 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
                    (_data_fim(r), r.horario_fim) >= (agora.date(), agora.time().replace(tzinfo=None))]
         principal = (futuras or grupo)[0]
         dados = serializer_class(principal).data
-        if principal.recorrencia_id:
+        area_principal = getattr(principal, 'reservaarea', None)
+        if area_principal is not None and area_principal.celula_timetable_id is not None:
+            todas_semestre = list(ReservasTimetableService.projetar_reserva(area_principal, None, None))
+            dados.update(
+                primeira_data=todas_semestre[0].data if todas_semestre else principal.data,
+                ultima_data=todas_semestre[-1].data if todas_semestre else principal.data,
+                total_ocorrencias=len(todas_semestre) or 1,
+                ocorrencias=serializer_class(grupo, many=True).data,
+            )
+        elif principal.recorrencia_id:
             serie = series[principal.recorrencia_id]
             dados.update(primeira_data=serie['primeira'], ultima_data=serie['ultima'],
                          total_ocorrencias=serie['total'],
