@@ -19,3 +19,4 @@ from .log_auditoria_model import LogAuditoria
 from .termo_responsabilidade_model import TermoResponsabilidade
 from .notificacao_model import Notificacao
 from .preferencia_notificacao_model import PreferenciaNotificacao
+from .timetable.sincronizacao_model import ConfiguracaoTimetable, ExecucaoTimetable

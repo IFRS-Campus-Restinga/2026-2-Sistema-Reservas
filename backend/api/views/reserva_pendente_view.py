@@ -1,6 +1,6 @@
 from .view_helpers import listar
 from api.permissions.regras_comuns import SomenteAdmin
-from django.db import transaction
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -52,7 +52,7 @@ class ConfirmarReservaView(APIView):
     permission_classes = [PodeConfirmarReserva]
 
     def post(self, request, pk):
-        with transaction.atomic():
+        with escrita_reservas_area():
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -135,7 +135,7 @@ class CancelarReservaAdminView(APIView):
                 "motivo": "O motivo do cancelamento deve ter no máximo 500 caracteres."
             })
 
-        with transaction.atomic():
+        with escrita_reservas_area():
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -145,6 +145,10 @@ class CancelarReservaAdminView(APIView):
                 ),
                 pk=pk,
             )
+
+            area = getattr(reserva, 'reservaarea', None)
+            if area and area.celula_timetable_id is not None:
+                raise ValidationError({'detail': 'Aulas do timetable são gerenciadas exclusivamente pela sincronização com o EduPage.'})
 
             status_cancelaveis = {
                 StatusReserva.PENDENTE,

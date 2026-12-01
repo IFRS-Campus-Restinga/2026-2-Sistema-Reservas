@@ -1,7 +1,7 @@
 """Views de listagem, criação, edição e cancelamento de reservas de área."""
 
 from .view_helpers import listar
-from django.db import transaction
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -100,7 +100,7 @@ class ReservaAreaListCreateView(APIView):
         serializer = ReservaAreaSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        with transaction.atomic():
+        with escrita_reservas_area():
             dados = serializer.validated_data
             dados_recorrencia = dados.pop("recorrencia", None)
 
@@ -153,7 +153,7 @@ class ReservaAreaDetailView(APIView):
         return Response(serializer.data)
 
     def patch(self, request, pk):
-        with transaction.atomic():
+        with escrita_reservas_area():
             reserva = get_object_or_404(
                 ReservaArea.objects.select_for_update(),
                 pk=pk,

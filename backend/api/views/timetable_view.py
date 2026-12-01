@@ -1,18 +1,12 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from django.db import transaction
-
+import logging
 from api.permissions.escrita_admin import EscritaAdmin
 from api.models.timetable.celula_timetable_model import CelulaTimetable
-from api.services.timetable.estrutura_timetable_service import EstruturaTimetableService
-from api.services.timetable.celulas_service import CelulasService
-from api.services.timetable.reservas_timetable_service import ReservasTimetableService
-from api.enumerations.auditoria_enumerations import AcaoAuditoria, EntidadeAuditoria
-from api.services.auditoria import registrar_auditoria
-from api.services.timetable.sincronizacao_service import (
-    ultima_sincronizacao, sincronizacao_concluida,
-)
+from api.services.timetable.sincronizacao_service import ultima_sincronizacao, sincronizar, SincronizacaoEmAndamento
+
+logger = logging.getLogger(__name__)
 
 
 class TimetableView(APIView):
@@ -58,49 +52,18 @@ class TimetableView(APIView):
         return Response(dados_organizados, status=status.HTTP_200_OK)
 
     def post(self, request):
-        """
-        Sincroniza os horários, salas e aulas com o EduPage.
-        Protegido por transaction.atomic() e com tratamento de erro caso o EduPage esteja fora do ar.
-        """
         try:
-            with transaction.atomic():
-                estrutura_service = EstruturaTimetableService()
-                tabelas_brutas = estrutura_service.preparar_estrutura()
-
-                celulas_service = CelulasService()
-                celulas_salvas = celulas_service.processar_e_salvar_aulas(tabelas_brutas)
-
-                total_reservas = ReservasTimetableService.gerar_reservas_das_celulas(
-                    celulas_salvas, usuario=request.user
-                )
-
-                registrar_auditoria(
-                    request.user,
-                    AcaoAuditoria.SINCRONIZAR,
-                    entidade=EntidadeAuditoria.TIMETABLE,
-                    descricao="Sincronização com o EduPage",
-                    depois={
-                        "total_aulas": len(celulas_salvas),
-                        "total_reservas": total_reservas,
-                    },
-                )
-
-                instante = sincronizacao_concluida()
-
-            return Response(
-                {
-                    "mensagem": "Timetable sincronizada com sucesso com o EduPage.",
-                    "total_aulas": len(celulas_salvas),
-                    "total_reservas": total_reservas,
-                    "ultima_sincronizacao": instante.isoformat(),
-                },
-                status=status.HTTP_200_OK,
-            )
-        except Exception as e:
-            return Response(
-                {
-                    "erro": "Não foi possível sincronizar com o EduPage. Verifique a conexão com o serviço.",
-                    "detalhes": str(e),
-                },
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
+            execucao = sincronizar(usuario=request.user)
+            return Response({
+                'mensagem': 'Timetable sincronizada com sucesso com o EduPage.',
+                'execucao_id': execucao.pk,
+                'total_aulas': execucao.total_aulas,
+                'total_reservas': execucao.total_reservas,
+                'total_canceladas': execucao.total_canceladas,
+                'ultima_sincronizacao': execucao.finalizada_em.isoformat(),
+            })
+        except SincronizacaoEmAndamento as erro:
+            return Response({'erro': str(erro)}, status=409)
+        except Exception:
+            logger.exception('Falha ao sincronizar timetable')
+            return Response({'erro': 'Não foi possível sincronizar. A grade anterior e as reservas foram preservadas. Consulte o histórico.'}, status=502)

@@ -30,7 +30,7 @@ class EdupageService:
         # necessários para a próxima chamada.
         
         url_sessao = f"{self.base_url}/timetable/"
-        response = self.session.get(url_sessao)
+        response = self.session.get(url_sessao, timeout=(10, 60))
         response.raise_for_status()
         # Os cookies (como PHPSESSID) são armazenados automaticamente no objeto self.session
 
@@ -50,7 +50,7 @@ class EdupageService:
             "__gsh": "00000000"
         }
 
-        response = self.session.post(url_dados, json=payload)
+        response = self.session.post(url_dados, json=payload, timeout=(10, 60))
         response.raise_for_status()
 
         dados_json = response.json()

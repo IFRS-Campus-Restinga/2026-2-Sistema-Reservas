@@ -1,6 +1,7 @@
 """Views de consulta, edição e cancelamento de séries de reservas recorrentes."""
 
 from django.db import transaction
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -68,7 +69,7 @@ class RecorrenciaReservaDetailView(BuscarObjetoComPermissaoMixin, APIView):
     def patch(self, request, pk):
         modalidade = self.modalidade
 
-        with transaction.atomic():
+        with (escrita_reservas_area() if modalidade == RECORRENCIA_AREA else transaction.atomic()):
             recorrencia = get_object_or_404(
                 Recorrencia.objects.select_for_update(),
                 pk=pk,

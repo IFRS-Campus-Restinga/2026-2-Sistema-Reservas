@@ -1,5 +1,6 @@
 from datetime import date
 from django.db import transaction
+from django.utils import timezone
 from api.models import Area
 from api.models.timetable import HorarioTimetable, PeriodoLetivo, CelulaTimetable
 from api.enumerations.timetable_enumerations.dia_semana_enum import DiaSemana
@@ -15,7 +16,7 @@ class CelulasService:
         Calcula o semestre letivo atual com base na data do servidor (ex: 2026/2).
         Garante que ele seja marcado como ativo.
         """
-        hoje = date.today()
+        hoje = timezone.localdate()
         semestre_numero = 1 if hoje.month <= 6 else 2
         nome_semestre = f"{hoje.year}/{semestre_numero}"
 
