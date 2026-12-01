@@ -1,5 +1,5 @@
+from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
 from .view_helpers import listar
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date, parse_time
 from rest_framework import status
@@ -30,6 +30,7 @@ from .view_helpers import BuscarObjetoComPermissaoMixin
 
 
 CAMPOS_EDICAO = {
+    "passageiros", "chefia_imediata",
     "nome",
     "descricao",
     "data",
@@ -59,7 +60,7 @@ class ReservaVeiculoListCreateView(APIView):
         serializer = ReservaVeiculoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             dados = serializer.validated_data
             dados_recorrencia = dados.pop("recorrencia", None)
             veiculo = get_object_or_404(
@@ -99,7 +100,7 @@ class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
                 "status": "O cancelamento não pode ser combinado com outras alterações."
             })
 
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = get_object_or_404(
                 ReservaVeiculo.objects.select_for_update(), pk=pk
             )
@@ -133,7 +134,7 @@ class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
             )
             dados["veiculo"] = veiculo
             validar_reserva(request.user, dados, reserva)
-            invalidar_termo_apos_edicao(reserva, dados)
+            invalidar_termo_apos_edicao(reserva, dados, request.user)
             serializer.save()
             registrar_auditoria(request.user, AcaoAuditoria.EDITAR, reserva, antes=antes, depois=foto(reserva))
 

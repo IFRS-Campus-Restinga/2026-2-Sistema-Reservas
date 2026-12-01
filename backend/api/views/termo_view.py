@@ -1,4 +1,7 @@
-from django.db import transaction
+from io import BytesIO
+from api.services.fluxo_veiculo_service import exigir_acesso_documento, pode_autorizar_veiculo
+from api.services.documento_veiculo_service import obter_documento
+from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
 from django.db.models import Prefetch, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -57,6 +60,8 @@ class TermoReservaView(APIView):
         reserva = get_object_or_404(queryset, pk=pk)
         self.check_object_permissions(request, reserva)
         self.validar_modalidade(reserva)
+        if hasattr(reserva, "reservaveiculo"):
+            exigir_acesso_documento(request.user, reserva)
         return reserva
 
     def validar_modalidade(self, reserva):
@@ -77,7 +82,7 @@ class TermoReservaView(APIView):
         return Response(resumo_termo(self.obter_reserva(request, pk), request.user))
 
     def post(self, request, pk):
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = self.obter_reserva(request, pk, bloquear=True)
             enviar_termo(reserva, request.user, request.FILES.get('arquivo'))
             return Response(resumo_termo(reserva, request.user), status=201)
@@ -103,6 +108,7 @@ class TermoOperacionalView(TermoReservaView):
 
     def obter_tipo(self, tipo):
         tipos = {
+            'chefia': TipoTermo.CHEFIA_VEICULO,
             'retirada': TipoTermo.RETIRADA_VEICULO,
             'devolucao': TipoTermo.DEVOLUCAO_VEICULO,
         }
@@ -118,9 +124,9 @@ class TermoOperacionalView(TermoReservaView):
 
     def post(self, request, pk, tipo):
         documento = self.obter_tipo(tipo)
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = self.obter_reserva(request, pk, bloquear=True)
-            enviar_termo(reserva, request.user, request.FILES.get('arquivo'), documento)
+            enviar_termo(reserva, request.user, request.FILES.get('arquivo'), documento, request.data.get('documento_id'))
             return Response(resumo_termo(reserva, request.user, documento), status=201)
 
 
@@ -131,8 +137,8 @@ class ModeloTermoOperacionalView(TermoOperacionalView):
         reserva = self.obter_reserva(request, pk)
         documento = self.obter_tipo(tipo)
         validar_termo_operacional(reserva, documento)
-        caminho = modelo_da_reserva(reserva, documento)
-        resposta = FileResponse(caminho.open('rb'), as_attachment=True, filename=caminho.name,
+        doc = obter_documento(reserva, documento)
+        resposta = FileResponse(BytesIO(bytes(doc.conteudo)), as_attachment=True, filename=f'{tipo}-veiculo-{reserva.pk}.docx',
                                content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
         resposta['Cache-Control'] = 'private, no-store'
         return resposta
@@ -145,8 +151,10 @@ class ArquivoTermoView(APIView):
     def get(self, request, pk):
         termo = get_object_or_404(TermoResponsabilidade.objects.select_related('reserva'), pk=pk)
         self.check_object_permissions(request, termo.reserva)
+        if hasattr(termo.reserva, "reservaveiculo"):
+            exigir_acesso_documento(request.user, termo.reserva)
         if self.original:
-            return resposta_arquivo(termo.arquivo_original, 'termo-em-branco.docx',
+            return resposta_arquivo(termo.arquivo_original, 'documento-original.docx',
                                     'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
         baixar = request.query_params.get('visualizar') != 'true'
         return resposta_arquivo(termo.arquivo_assinado, termo.nome_original, 'application/pdf', baixar)
@@ -158,7 +166,7 @@ class AnaliseTermoView(APIView):
     def post(self, request, pk):
         serializer = AnaliseTermoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = get_object_or_404(Reserva.objects.select_for_update(), pk=pk)
             dados = serializer.validated_data
             analisar_termo(reserva, dados['termo_id'], request.user, dados['status'], dados['motivo'])
@@ -170,16 +178,17 @@ class AnaliseTermoOperacionalView(AnaliseTermoView):
         serializer = AnaliseTermoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         tipos = {
+            'chefia': TipoTermo.CHEFIA_VEICULO,
             'retirada': TipoTermo.RETIRADA_VEICULO,
             'devolucao': TipoTermo.DEVOLUCAO_VEICULO,
         }
         documento = tipos.get(tipo)
         if documento is None:
             raise ValidationError('Tipo de documento operacional inválido.')
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = get_object_or_404(Reserva.objects.select_for_update(), pk=pk)
             dados = serializer.validated_data
-            analisar_termo(reserva, dados['termo_id'], request.user, dados['status'], dados['motivo'], documento)
+            analisar_termo(reserva, dados['termo_id'], request.user, dados['status'], dados['motivo'], documento, dados)
             return Response(resumo_termo(reserva, request.user, documento))
 
 
@@ -192,6 +201,9 @@ class SolicitacoesTermoView(APIView):
             | Q(reservarecursogeral__recurso_geral__tem_termo_de_responsabilidade=True)
             | Q(status=StatusReserva.PENDENTE)
         )
+        if not pode_autorizar_veiculo(request.user):
+            queryset = queryset.filter(reservaveiculo__isnull=True)
+        queryset = queryset.exclude(status=StatusReserva.AGUARDANDO_CHEFIA)
         reserva_id = request.query_params.get('reserva')
         if reserva_id:
             try:
@@ -206,6 +218,7 @@ class SolicitacoesTermoView(APIView):
         documentos = {
             'todos': None,
             'responsabilidade': TipoTermo.RESPONSABILIDADE,
+            'chefia': TipoTermo.CHEFIA_VEICULO,
             'retirada': TipoTermo.RETIRADA_VEICULO,
             'devolucao': TipoTermo.DEVOLUCAO_VEICULO,
         }
@@ -235,6 +248,8 @@ class SolicitacoesTermoView(APIView):
         aguardando_retirada = filtro_situacao(AGUARDANDO_ENVIO_TERMO_RETIRADA)
         if documento == TipoTermo.RESPONSABILIDADE:
             queryset = queryset.filter(reservarecursogeral__recurso_geral__tem_termo_de_responsabilidade=True)
+        elif documento == TipoTermo.CHEFIA_VEICULO:
+            queryset = queryset.filter(termos__tipo=documento, termos__atual=True).distinct()
         elif documento == TipoTermo.RETIRADA_VEICULO:
             queryset = queryset.filter(
                 aguardando_retirada
@@ -255,6 +270,8 @@ class SolicitacoesTermoView(APIView):
                     aguardando_confirmacao | aguardando_retirada | aguardando_termo
                     | Q(termos__atual=True, termos__status=StatusTermo.PENDENTE)
                 ).distinct()
+            elif documento == TipoTermo.CHEFIA_VEICULO:
+                queryset = queryset.filter(status=StatusReserva.PENDENTE, termos__tipo=documento, termos__atual=True, termos__status=StatusTermo.PENDENTE).distinct()
             elif documento == TipoTermo.RETIRADA_VEICULO:
                 queryset = queryset.filter(
                     aguardando_retirada

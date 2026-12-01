@@ -2,6 +2,7 @@ from django.db import models
 
 
 class StatusReserva(models.TextChoices):
+    AGUARDANDO_CHEFIA = "AGUARDANDO_CHEFIA", "Aguardando documento da chefia"
     PENDENTE = "PENDENTE", "Pendente"
     CONFIRMADA = "CONFIRMADA", "Confirmada"
     CANCELADA = "CANCELADA", "Cancelada"

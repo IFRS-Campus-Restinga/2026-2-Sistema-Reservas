@@ -17,6 +17,7 @@ SITUACOES = {
     AGUARDANDO_ENVIO_TERMO,
     TERMO_EM_ANALISE,
     AGUARDANDO_ENVIO_TERMO_RETIRADA,
+    StatusReserva.AGUARDANDO_CHEFIA,
     StatusReserva.CONFIRMADA,
     StatusReserva.AGUARDANDO_TERMO_DEVOLUCAO,
     StatusReserva.CONCLUIDA,
@@ -33,6 +34,8 @@ def _tem_termo_pendente(reserva):
 
 
 def situacao_reserva(reserva):
+    if reserva.status in (StatusReserva.CANCELADA, StatusReserva.REJEITADA, StatusReserva.CONCLUIDA):
+        return reserva.status
     if _tem_termo_pendente(reserva):
         return TERMO_EM_ANALISE
     if getattr(reserva, 'reservarecursogeral', None) is not None and reserva.status == StatusReserva.AGUARDANDO_TERMO:

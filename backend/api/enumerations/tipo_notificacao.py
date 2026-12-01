@@ -2,6 +2,10 @@ from django.db import models
 
 
 class TipoNotificacao(models.TextChoices):
+    CHEFIA_ENVIADA = 'CHEFIA_ENVIADA', 'Documento da chefia enviado'
+    CHEFIA_APROVADA = 'CHEFIA_APROVADA', 'Reserva autorizada pela Infraestrutura'
+    CHEFIA_REJEITADA = 'CHEFIA_REJEITADA', 'Documento da chefia devolvido ou reserva recusada'
+
     CONFIRMACAO_RESERVA = "CONFIRMACAO_RESERVA", "Confirmação de reserva"
     CANCELAMENTO_RESERVA = "CANCELAMENTO_RESERVA", "Cancelamento de reserva"
     REJEICAO_RESERVA = "REJEICAO_RESERVA", "Rejeição de reserva"

@@ -9,6 +9,11 @@ from .veiculo_model import Veiculo
 
 class ReservaVeiculo(Reserva):
     
+    fluxo_chefia = models.BooleanField(default=True)
+    solicitada_em = models.DateTimeField(auto_now_add=True, null=True)
+    passageiros = models.TextField(max_length=2000, blank=True)
+    condutor = models.CharField(max_length=150, blank=True)
+    numero_guia = models.CharField(max_length=50, blank=True)
     destino = models.CharField(max_length=50, verbose_name="Destino")
     finalidade = models.CharField(max_length=255, verbose_name="Finalidade")
     quantidade_passageiros = models.IntegerField(
@@ -43,6 +48,6 @@ class ReservaVeiculo(Reserva):
 
     def save(self, *args, **kwargs):
         if self._state.adding:
-            self.status = StatusReserva.PENDENTE
+            self.status = StatusReserva.AGUARDANDO_CHEFIA if self.fluxo_chefia else StatusReserva.PENDENTE
             self.tipo_reserva = TipoReserva.INTERNA
         return super().save(*args, **kwargs)
