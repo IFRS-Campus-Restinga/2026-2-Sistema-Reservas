@@ -12,7 +12,7 @@ from api.permissions.reserva_permissions import usuario_e_dono_ou_admin
 
 
 STATUS_RESERVAS_ABERTAS = (
-    StatusReserva.PENDENTE, StatusReserva.AGUARDANDO_TERMO, StatusReserva.CONFIRMADA,
+    StatusReserva.AGUARDANDO_CHEFIA, StatusReserva.PENDENTE, StatusReserva.AGUARDANDO_TERMO, StatusReserva.CONFIRMADA,
     StatusReserva.AGUARDANDO_TERMO_DEVOLUCAO,
 )
 STATUS_RESERVAS_FINAIS = (
@@ -48,6 +48,8 @@ def validar_gerenciamento(usuario, reserva, agora=None):
         raise ValidationError({'status': 'Esta reserva já está cancelada.'})
     if reserva.status not in STATUS_RESERVAS_ABERTAS:
         raise ValidationError({'status': 'Esta reserva não pode mais ser alterada ou cancelada.'})
+    if reserva.termos.filter(tipo='RETIRADA_VEICULO', atual=True, status='APROVADO').exists():
+        raise ValidationError({'detail': 'A viagem iniciada não pode mais ser alterada ou cancelada.'})
     inicio, _ = intervalo_reserva(reserva)
     if not usuario_e_admin(usuario) and (agora or timezone.now()) > inicio - PRAZO_GERENCIAMENTO:
         raise ValidationError({'detail': 'O prazo para alterar ou cancelar encerra uma hora antes da saída.'})

@@ -1,5 +1,5 @@
+from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
 from .view_helpers import listar
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date, parse_time
 from rest_framework import status
@@ -11,8 +11,15 @@ from api.enumerations import StatusReserva
 from api.models.reserva_veiculo_model import ReservaVeiculo
 from api.models.veiculo_model import Veiculo
 from api.permissions.regras_comuns import UsuarioAutenticado
-from api.permissions.reserva_permissions import PodeGerenciarReserva
-from api.serializers.reserva_veiculo_serializer import ReservaVeiculoSerializer
+from api.permissions.reserva_permissions import (
+    PodeConsultarReservasVeiculo,
+    PodeGerenciarReserva,
+    usuario_e_dono_ou_admin,
+)
+from api.serializers.reserva_veiculo_serializer import (
+    OcupacaoReservaVeiculoSerializer,
+    ReservaVeiculoSerializer,
+)
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.services.auditoria import foto, registrar_auditoria
 from api.services.termo_service import invalidar_termo_apos_edicao
@@ -21,7 +28,9 @@ from api.services.recorrencia_service import (
     criar_reservas_recorrentes,
     serializar_recorrencia,
 )
+from api.services.filtros_listagem import ids_do_parametro, periodo_do_parametro
 from api.services.reserva_veiculo_service import (
+    STATUS_RESERVAS_FINAIS,
     validar_cancelamento,
     validar_disponibilidade,
     validar_reserva,
@@ -30,6 +39,7 @@ from .view_helpers import BuscarObjetoComPermissaoMixin
 
 
 CAMPOS_EDICAO = {
+    "passageiros", "chefia_imediata",
     "nome",
     "descricao",
     "data",
@@ -59,7 +69,7 @@ class ReservaVeiculoListCreateView(APIView):
         serializer = ReservaVeiculoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             dados = serializer.validated_data
             dados_recorrencia = dados.pop("recorrencia", None)
             veiculo = get_object_or_404(
@@ -85,6 +95,37 @@ class ReservaVeiculoListCreateView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+class ReservaVeiculoCalendarioView(APIView):
+    permission_classes = [PodeConsultarReservasVeiculo]
+
+    def get(self, request):
+        data_inicio, data_fim = periodo_do_parametro(request.query_params)
+        veiculos = ids_do_parametro(request.query_params, "veiculo")
+
+        reservas = (
+            ReservaVeiculo.objects
+            .exclude(status__in=STATUS_RESERVAS_FINAIS)
+            .select_related("veiculo", "usuario", "recorrencia")
+            .order_by("data", "horario_inicio")
+        )
+
+        if data_inicio:
+            reservas = reservas.filter(data_devolucao_prevista__gte=data_inicio)
+        if data_fim:
+            reservas = reservas.filter(data__lte=data_fim)
+        if veiculos:
+            reservas = reservas.filter(veiculo__in=veiculos)
+
+        return Response([
+            (
+                ReservaVeiculoSerializer
+                if usuario_e_dono_ou_admin(request.user, reserva)
+                else OcupacaoReservaVeiculoSerializer
+            )(reserva).data
+            for reserva in reservas
+        ])
+
+
 class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
     permission_classes = [PodeGerenciarReserva]
     queryset = ReservaVeiculo.objects.select_related("veiculo", "usuario", "recorrencia")
@@ -99,7 +140,7 @@ class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
                 "status": "O cancelamento não pode ser combinado com outras alterações."
             })
 
-        with transaction.atomic():
+        with escrita_fluxo_veiculo():
             reserva = get_object_or_404(
                 ReservaVeiculo.objects.select_for_update(), pk=pk
             )
@@ -133,7 +174,7 @@ class ReservaVeiculoDetailView(BuscarObjetoComPermissaoMixin, APIView):
             )
             dados["veiculo"] = veiculo
             validar_reserva(request.user, dados, reserva)
-            invalidar_termo_apos_edicao(reserva, dados)
+            invalidar_termo_apos_edicao(reserva, dados, request.user)
             serializer.save()
             registrar_auditoria(request.user, AcaoAuditoria.EDITAR, reserva, antes=antes, depois=foto(reserva))
 

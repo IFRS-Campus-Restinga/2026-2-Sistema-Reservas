@@ -13,6 +13,8 @@ from api.enumerations import StatusReserva, TipoTermo
 from api.enumerations.status_termo import StatusTermo
 from api.models import Reserva, TermoResponsabilidade
 from api.permissions.regras_comuns import usuario_e_admin
+from api.services.fluxo_veiculo_service import exigir_infra, pode_autorizar_veiculo, validar_liberacao, liberacao_ocorrencia
+from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.services.situacao_reserva_service import situacao_reserva
 from api.services.notificacao_service import (
     criar_notificacao_termo_aprovado, criar_notificacao_termo_enviado, criar_notificacao_termo_rejeitado,
@@ -75,7 +77,9 @@ def validar_reserva_aberta(reserva):
 
 
 def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
-    termos = list(reserva.termos.filter(tipo=tipo).select_related('enviado_por', 'validado_por').all())
+    termos = list(reserva.termos.filter(tipo=tipo).select_related(
+        'enviado_por', 'validado_por', 'documento_gerado',
+    ).all())
     atual = next((termo for termo in termos if termo.atual), None)
 
     def dados(termo):
@@ -103,7 +107,7 @@ def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
     if tipo == TipoTermo.RESPONSABILIDADE:
         url_modelo = f'/api/reservas/{reserva.pk}/termo/modelo/'
     else:
-        nome_tipo = 'retirada' if tipo == TipoTermo.RETIRADA_VEICULO else 'devolucao'
+        nome_tipo = {TipoTermo.CHEFIA_VEICULO: 'chefia', TipoTermo.RETIRADA_VEICULO: 'retirada', TipoTermo.DEVOLUCAO_VEICULO: 'devolucao'}[tipo]
         url_modelo = f'/api/reservas/{reserva.pk}/termo-operacional/{nome_tipo}/modelo/'
 
     if tipo == TipoTermo.RESPONSABILIDADE:
@@ -115,7 +119,15 @@ def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
         except ValidationError:
             pode_operar = False
 
+    documento = None
+    dados_reserva = None
+    if tipo != TipoTermo.RESPONSABILIDADE and pode_operar:
+        from api.services.documento_veiculo_service import buscar_documento_atual
+        documento, dados_reserva = buscar_documento_atual(reserva, tipo)
     return {
+        'documento_id': str(documento.pk) if documento else None,
+        'dados_reserva': dados_reserva,
+        'liberada_em': liberacao_ocorrencia(reserva.reservaveiculo) if hasattr(reserva, 'reservaveiculo') else None,
         'reserva': reserva.pk, 'status_reserva': reserva.status,
         'status': status,
         'url_modelo': url_modelo,
@@ -127,7 +139,7 @@ def resumo_termo(reserva, usuario, tipo=TipoTermo.RESPONSABILIDADE):
             and (atual is None or atual.status == StatusTermo.REJEITADO)
         ),
         'pode_analisar': bool(
-            usuario_e_admin(usuario) and atual and atual.status == StatusTermo.PENDENTE and pode_operar
+            (usuario_e_admin(usuario) if tipo == TipoTermo.RESPONSABILIDADE else pode_autorizar_veiculo(usuario)) and atual and atual.status == StatusTermo.PENDENTE and pode_operar
         ),
     }
 
@@ -151,7 +163,7 @@ def validar_pdf(arquivo):
         raise ValidationError({'arquivo': 'Envie um PDF válido, com páginas e sem senha.'}) from erro
 
 
-def enviar_termo(reserva, usuario, arquivo, tipo=TipoTermo.RESPONSABILIDADE):
+def enviar_termo(reserva, usuario, arquivo, tipo=TipoTermo.RESPONSABILIDADE, documento_id=None):
     if reserva.usuario_id != usuario.pk:
         raise PermissionDenied('Somente o responsável pela reserva pode enviar o termo.')
     if tipo == TipoTermo.RESPONSABILIDADE:
@@ -163,12 +175,18 @@ def enviar_termo(reserva, usuario, arquivo, tipo=TipoTermo.RESPONSABILIDADE):
     reenviado = bool(atual and atual.status == StatusTermo.REJEITADO)
     if atual and atual.status != StatusTermo.REJEITADO:
         raise ValidationError('Já existe um termo em análise ou aprovado para esta reserva.')
-    modelo = modelo_da_reserva(reserva, tipo)
+    documento = None
+    if tipo != TipoTermo.RESPONSABILIDADE:
+        from api.services.documento_veiculo_service import validar_documento
+        documento = validar_documento(reserva, tipo, documento_id)
+    modelo = modelo_da_reserva(reserva, tipo) if documento is None else None
     termo = TermoResponsabilidade(reserva=reserva, tipo=tipo, enviado_por=usuario, nome_original=arquivo.name)
     try:
         with transaction.atomic():
             reserva.termos.filter(tipo=tipo, atual=True).update(atual=False)
-            termo.arquivo_original.save(modelo.name, ContentFile(modelo.read_bytes()), save=False)
+            termo.documento_gerado = documento
+            termo.arquivo_original.save('documento-preenchido.docx' if documento else modelo.name,
+                                       ContentFile(bytes(documento.conteudo) if documento else modelo.read_bytes()), save=False)
             termo.arquivo_assinado.save(arquivo.name, arquivo, save=False)
             termo.save()
             if tipo == TipoTermo.RESPONSABILIDADE:
@@ -179,7 +197,12 @@ def enviar_termo(reserva, usuario, arquivo, tipo=TipoTermo.RESPONSABILIDADE):
                 reserva.status = StatusReserva.PENDENTE
                 Reserva.objects.filter(pk=reserva.pk).update(status=reserva.status)
             else:
+                if tipo == TipoTermo.CHEFIA_VEICULO:
+                    reserva.status = StatusReserva.PENDENTE
+                    Reserva.objects.filter(pk=reserva.pk).update(status=reserva.status)
                 criar_notificacao_termo_operacional_enviado(termo, reenviado=reenviado)
+            if tipo != TipoTermo.RESPONSABILIDADE:
+                auditar_documento(reserva, usuario, f'Envio do documento {tipo} #{termo.pk}')
     except Exception:
         for campo in (termo.arquivo_original, termo.arquivo_assinado):
             if campo.name:
@@ -188,17 +211,22 @@ def enviar_termo(reserva, usuario, arquivo, tipo=TipoTermo.RESPONSABILIDADE):
     return termo
 
 
-def invalidar_termo_apos_edicao(reserva, dados):
+def invalidar_termo_apos_edicao(reserva, dados, ator=None):
     campos = ('veiculo', 'recurso_geral', 'data', 'data_devolucao_prevista',
               'horario_inicio', 'horario_fim', 'quantidades', 'quantidade_passageiros',
-              'destino', 'finalidade')
+              'destino', 'finalidade', 'passageiros')
     if not any(campo in dados and dados[campo] != getattr(reserva, campo, None) for campo in campos):
         return
     reserva.termos.filter(atual=True).update(atual=False)
     _, modalidade = reserva_concreta(reserva)
 
     if modalidade == 'veiculo':
-        reserva.status = StatusReserva.PENDENTE
+        reserva.status = StatusReserva.AGUARDANDO_CHEFIA
+        reserva.reservaveiculo.fluxo_chefia = True
+        if hasattr(reserva, 'fluxo_chefia'):
+            reserva.fluxo_chefia = True
+        from api.models.reserva_veiculo_model import ReservaVeiculo
+        ReservaVeiculo.objects.filter(pk=reserva.pk).update(fluxo_chefia=True)
     else:
         exige_termo = reserva_exige_termo(
             reserva,
@@ -210,17 +238,24 @@ def invalidar_termo_apos_edicao(reserva, dados):
         else:
             reserva.status = StatusReserva.CONFIRMADA
     reserva.save(update_fields=['status'])
+    if modalidade == 'veiculo' and ator is not None:
+        auditar_documento(reserva, ator, 'Dados da viagem alterados; documentos e autorizações anteriores invalidados.')
 
 
 def validar_termo_operacional(reserva, tipo):
     concreta, modalidade = reserva_concreta(reserva)
     if modalidade != 'veiculo':
         raise ValidationError('Este termo está disponível apenas para reservas de veículos.')
+    validar_liberacao(concreta)
+    if tipo == TipoTermo.CHEFIA_VEICULO and reserva.status not in (StatusReserva.AGUARDANDO_CHEFIA, StatusReserva.PENDENTE):
+        raise ValidationError('Esta reserva não está aguardando autorização da chefia/Infraestrutura.')
     if reserva.status in (StatusReserva.CANCELADA, StatusReserva.REJEITADA):
         raise ValidationError('A reserva não aceita documentos operacionais neste estado.')
     if tipo == TipoTermo.RETIRADA_VEICULO and reserva.status != StatusReserva.CONFIRMADA:
         raise ValidationError('A retirada só pode ser enviada após a confirmação da reserva.')
     if tipo == TipoTermo.RETIRADA_VEICULO:
+        if concreta.fluxo_chefia and not reserva.termos.filter(tipo=TipoTermo.CHEFIA_VEICULO, atual=True, status=StatusTermo.APROVADO).exists():
+            raise ValidationError('A reserva precisa da autorização da Infraestrutura com documento da chefia.')
         inicio = timezone.make_aware(
             datetime.combine(reserva.data, reserva.horario_inicio),
             timezone.get_current_timezone(),
@@ -235,9 +270,13 @@ def validar_termo_operacional(reserva, tipo):
             raise ValidationError('A devolução só pode ser enviada após a aprovação da retirada.')
 
 
-def analisar_termo(reserva, termo_id, usuario, decisao, motivo, tipo=TipoTermo.RESPONSABILIDADE):
+def analisar_termo(reserva, termo_id, usuario, decisao, motivo, tipo=TipoTermo.RESPONSABILIDADE, dados_autorizacao=None):
     if not usuario_e_admin(usuario):
         raise PermissionDenied('Somente administradores podem analisar termos.')
+    if tipo != TipoTermo.RESPONSABILIDADE:
+        exigir_infra(usuario)
+    if decisao == 'RECUSAR' and tipo != TipoTermo.CHEFIA_VEICULO:
+        raise ValidationError('Recusar reserva está disponível somente na análise da chefia.')
     if tipo == TipoTermo.RESPONSABILIDADE:
         validar_reserva_aberta(reserva)
     else:
@@ -245,6 +284,11 @@ def analisar_termo(reserva, termo_id, usuario, decisao, motivo, tipo=TipoTermo.R
     termo = reserva.termos.filter(pk=termo_id, tipo=tipo, atual=True).first()
     if not termo or termo.status != StatusTermo.PENDENTE:
         raise ValidationError('Este termo já foi analisado ou substituído. Atualize a solicitação.')
+    if termo.documento_gerado_id:
+        from api.services.documento_veiculo_service import validar_documento
+        validar_documento(reserva, tipo, termo.documento_gerado_id)
+    if tipo == TipoTermo.CHEFIA_VEICULO:
+        return analisar_chefia(reserva, termo, usuario, decisao, motivo, dados_autorizacao or {})
     if tipo == TipoTermo.DEVOLUCAO_VEICULO:
         retirada = reserva.termos.filter(
             tipo=TipoTermo.RETIRADA_VEICULO, atual=True, status=StatusTermo.APROVADO,
@@ -291,6 +335,8 @@ def analisar_termo(reserva, termo_id, usuario, decisao, motivo, tipo=TipoTermo.R
             status=reserva.status
         )
 
+    if tipo != TipoTermo.RESPONSABILIDADE:
+        auditar_documento(reserva, usuario, f'Análise {tipo}: {decisao}')
     if tipo == TipoTermo.RESPONSABILIDADE:
         if decisao == StatusTermo.APROVADO:
             criar_notificacao_termo_aprovado(reserva)
@@ -319,6 +365,7 @@ def montar_solicitacao_termo(reserva, documento_parametro):
     if termos_atuais is None:
         termos_atuais = list(reserva.termos.filter(atual=True))
     tipo_filtrado = {
+        'chefia': TipoTermo.CHEFIA_VEICULO,
         'responsabilidade': TipoTermo.RESPONSABILIDADE,
         'retirada': TipoTermo.RETIRADA_VEICULO,
         'devolucao': TipoTermo.DEVOLUCAO_VEICULO,
@@ -369,6 +416,7 @@ def montar_solicitacao_termo(reserva, documento_parametro):
 
     if termo_atual is not None:
         tipo_resultado = {
+            TipoTermo.CHEFIA_VEICULO: 'chefia',
             TipoTermo.RESPONSABILIDADE: 'responsabilidade',
             TipoTermo.RETIRADA_VEICULO: 'retirada',
             TipoTermo.DEVOLUCAO_VEICULO: 'devolucao',
@@ -404,3 +452,46 @@ def montar_solicitacao_termo(reserva, documento_parametro):
         'termo_tipo': tipo_resultado,
         'termo_status': status_termo,
     }
+
+
+def auditar_documento(reserva, usuario, descricao):
+    from api.models import LogAuditoria
+    from api.enumerations.auditoria_enumerations import EntidadeAuditoria
+
+    LogAuditoria.objects.create(responsavel=usuario, perfil_responsavel=usuario.papel or 'servidor',
+        usuario_afetado=reserva.usuario, acao=AcaoAuditoria.EDITAR,
+        entidade=EntidadeAuditoria.RESERVA_VEICULO if hasattr(reserva, 'reservaveiculo') else EntidadeAuditoria.RESERVA_RECURSO_GERAL,
+        objeto_id=reserva.pk, descricao=descricao[:255], dados_depois={'status': reserva.status})
+
+
+def analisar_chefia(reserva, termo, usuario, decisao, motivo, dados):
+    from api.models.reserva_veiculo_model import ReservaVeiculo
+    from api.services.reserva_veiculo_service import validar_autorizacao, _validar_ocupacao, intervalo_reserva
+    concreta = reserva.reservaveiculo
+    if decisao == StatusTermo.APROVADO:
+        validar_autorizacao(concreta.usuario, {'data': concreta.data, 'data_devolucao_prevista': concreta.data_devolucao_prevista})
+        inicio, fim = intervalo_reserva(concreta)
+        if inicio <= timezone.now():
+            raise ValidationError('Não é possível autorizar uma viagem cuja saída já passou.')
+        _validar_ocupacao(concreta.veiculo, inicio, fim, concreta)
+        ReservaVeiculo.objects.filter(pk=concreta.pk).update(**{k: v for k, v in dados.items() if k in ('condutor', 'numero_guia')})
+        novo = StatusReserva.CONFIRMADA
+    else:
+        if not motivo.strip():
+            raise ValidationError('Informe o motivo da correção ou recusa.')
+        novo = StatusReserva.REJEITADA if decisao == 'RECUSAR' else StatusReserva.AGUARDANDO_CHEFIA
+    termo.status = StatusTermo.APROVADO if decisao == StatusTermo.APROVADO else StatusTermo.REJEITADO
+    termo.motivo_rejeicao = motivo if termo.status == StatusTermo.REJEITADO else ''
+    termo.validado_por = usuario
+    termo.data_validacao = timezone.now()
+    termo.save()
+    reserva.status = novo
+    Reserva.objects.filter(pk=reserva.pk).update(status=novo)
+    auditar_documento(reserva, usuario, f'Autorização de veículo: {decisao}; documento {termo.pk}. {motivo}')
+    if novo == StatusReserva.REJEITADA:
+        from api.services.notificacao_service import _registrar_notificacao
+        from api.enumerations.tipo_notificacao import TipoNotificacao
+        _registrar_notificacao(reserva.usuario, reserva, TipoNotificacao.REJEICAO_RESERVA,
+                              'Reserva de veículo recusada', f'Reserva recusada pela Infraestrutura. Motivo: {motivo}')
+    else:
+        criar_notificacao_termo_operacional_analisado(reserva, TipoTermo.CHEFIA_VEICULO, termo.status, motivo)

@@ -59,6 +59,7 @@ class ModalidadeRecorrencia:
     apos_edicao: Callable = lambda reserva, dados: None
     campos_criacao: dict = field(default_factory=dict)
     margem_entre_ocorrencias: timedelta | None = None
+    validar_conjunto: Callable | None = None
     status_alteraveis: tuple = (StatusReserva.PENDENTE, StatusReserva.CONFIRMADA)
 
 
@@ -120,6 +121,7 @@ RECORRENCIA_VEICULO = ModalidadeRecorrencia(
     validar_ocorrencia=_validar_ocorrencia_veiculo,
     antecedencia=lambda usuario: timedelta(0) if usuario_e_admin(usuario) else PRAZO_GERENCIAMENTO,
     apos_edicao=invalidar_termo_apos_edicao,
+    status_alteraveis=(StatusReserva.AGUARDANDO_CHEFIA, StatusReserva.PENDENTE, StatusReserva.CONFIRMADA),
     margem_entre_ocorrencias=MARGEM_ENTRE_RESERVAS,
 )
 
@@ -132,9 +134,15 @@ def _validar_previa_recurso_geral(dados):
 def _validar_ocorrencia_recurso_geral(ator, dados, reserva=None, excluir_ids=()):
     dono = reserva.usuario if reserva is not None else ator
     validador_recurso.validar_autorizacao(dono, dados)
-    validador_recurso.validar_disponibilidade(
-        dados, excluir_reserva=reserva.pk if reserva is not None else None
-    )
+    ignoradas = set(excluir_ids)
+    if reserva is not None:
+        ignoradas.add(reserva.pk)
+    validador_recurso.validar_disponibilidade(dados, excluir_reserva=ignoradas)
+
+
+def _validar_conjunto_recurso_geral(dados, aceitas, excluir_ids):
+    validador_recurso.validar_disponibilidade_conjunta(dados, aceitas, excluir_ids)
+
 
 RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     modelo=ReservaRecursoGeral,
@@ -155,6 +163,7 @@ RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     apos_edicao=invalidar_termo_apos_edicao,
     campos_criacao={"status": StatusReserva.CONFIRMADA},
     status_alteraveis=(StatusReserva.PENDENTE, StatusReserva.CONFIRMADA, StatusReserva.AGUARDANDO_TERMO),
+    validar_conjunto=_validar_conjunto_recurso_geral,
 )
 
 
@@ -286,10 +295,14 @@ def _mensagem_erro(erro):
 
 def _conflitos_ocorrencias(modalidade, ator, ocorrencias, excluir_ids=()):
     conflitos = []
+    aceitas = []
 
     for dados, reserva in ocorrencias:
         try:
             modalidade.validar_ocorrencia(ator, dados, reserva, excluir_ids)
+            if modalidade.validar_conjunto is not None:
+                modalidade.validar_conjunto(dados, aceitas, excluir_ids)
+            aceitas.append(dados)
         except (PermissionDenied, ValidationError) as erro:
             conflitos.append((dados["data"], _mensagem_erro(erro)))
 
@@ -408,7 +421,10 @@ def editar_recorrencia(modalidade, recorrencia, ator, dados_edicao):
 
     for serializer in serializers:
         antes = foto(serializer.instance)
-        modalidade.apos_edicao(serializer.instance, serializer.validated_data)
+        if modalidade == RECORRENCIA_VEICULO:
+            invalidar_termo_apos_edicao(serializer.instance, serializer.validated_data, ator)
+        else:
+            modalidade.apos_edicao(serializer.instance, serializer.validated_data)
         serializer.save()
         alteradas.append((serializer.instance, antes))
 

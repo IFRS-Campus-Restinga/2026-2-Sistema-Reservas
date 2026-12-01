@@ -180,8 +180,8 @@
 }
 
 .documento[data-administrativo="true"] > a {
-  font-size: 14px;
-  color: #374151;
+  font-size: 12px;
+  color: var(--cor-marca);
 }
 
 .termo .motivo {
@@ -204,9 +204,44 @@
 
 .acoes {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid #f3f4f6;
+}
+
+.acoes label {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 220px;
+  gap: 4px;
+  color: #374151;
+}
+
+.acoes input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.acoes input:focus {
+  outline: 2px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+
+.dadosReserva {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.dadosReserva dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .acoes button {
@@ -331,3 +366,13 @@
     transform: rotate(360deg);
   }
 }
+
+.acoesDocumento {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding-top: 16px;
+}
+.acoesDocumento label { font-size: 12px; gap: 6px; }
+.acoesDocumento input { height: 38px; font-size: 13px; }
+.acoesDocumento button { width: 100%; min-height: 38px; font-size: 12px; }
