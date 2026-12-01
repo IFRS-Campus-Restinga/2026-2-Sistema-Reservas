@@ -158,7 +158,7 @@
   transition: filter 0.15s ease;
 }
 
-.reserva:hover {
+button.reserva:hover {
   filter: brightness(0.95);
 }
 

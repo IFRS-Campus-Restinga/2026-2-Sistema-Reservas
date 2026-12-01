@@ -16,6 +16,7 @@ import Tooltip from "../Tooltip/Tooltip";
 import SkeletonGrade from "../Skeleton/SkeletonGrade";
 import { diasDaSemana, horarioParaMinutos, somarDias } from "../../utils/data";
 import { ehAdministrador, podeReservarVeiculo } from "../../utils/permissoes";
+import { STATUS_RECURSO_LABEL } from "../../utils/statusRecurso";
 import { mensagemDeErro } from "../../utils/erros";
 import styles from "./CalendarioVeiculos.module.css";
 
@@ -46,7 +47,8 @@ const SITUACAO_POR_STATUS = {
   AGUARDANDO_TERMO_DEVOLUCAO: "confirmada",
 };
 
-const STATUS_ALTERAVEIS = ["PENDENTE", "CONFIRMADA"];
+// Mesmos status que o backend aceita editar/cancelar dentro do prazo (validar_gerenciamento).
+const STATUS_ALTERAVEIS = ["PENDENTE", "AGUARDANDO_TERMO", "CONFIRMADA"];
 
 function rotuloHora(hora) {
   return `${String(hora).padStart(2, "0")}:00`;
@@ -231,7 +233,15 @@ function CalendarioVeiculos() {
     setData((atual) => somarDias(atual, direcao * (visao === "semana" ? 7 : 1)));
   }
 
-  const veiculosExibidos = veiculos.filter(veiculoDisponivel);
+  // Veículo em manutenção ou inativo continua aparecendo enquanto tiver reservas no período,
+  // para que elas possam ser consultadas e canceladas; só a criação fica bloqueada.
+  const veiculosComReserva = new Set(reservas.map((reserva) => reserva.veiculo));
+  const veiculosExibidos = veiculos.filter(
+    (veiculo) =>
+      veiculoDisponivel(veiculo) ||
+      veiculosComReserva.has(veiculo.id) ||
+      String(veiculo.id) === veiculoId
+  );
   const opcoesVeiculo = veiculosExibidos.map((veiculo) => ({
     valor: veiculo.id,
     rotulo: rotuloVeiculo(veiculo),
@@ -262,8 +272,8 @@ function CalendarioVeiculos() {
       .filter(({ segmento }) => segmento);
   }
 
-  function slotLiberado(dataSlot, hora) {
-    if (!podeReservar) return false;
+  function slotLiberado(veiculo, dataSlot, hora) {
+    if (!podeReservar || !veiculoDisponivel(veiculo)) return false;
 
     return `${dataSlot} ${rotuloHora(hora)}` > `${agora.data} ${agora.hora}`;
   }
@@ -428,6 +438,11 @@ function CalendarioVeiculos() {
                     {coluna.veiculo.placa} · {coluna.veiculo.capacidade} lugares
                   </p>
                 )}
+                {coluna.veiculo && !veiculoDisponivel(coluna.veiculo) && (
+                  <span className="badge rounded-pill bg-warning-subtle text-warning-emphasis mt-1">
+                    {STATUS_RECURSO_LABEL[coluna.veiculo.status] || coluna.veiculo.status} · sem novas reservas
+                  </span>
+                )}
               </div>
             ))}
 
@@ -456,7 +471,7 @@ function CalendarioVeiculos() {
                   style={{ minHeight: (HORA_FIM - HORA_INICIO) * ALTURA_HORA }}
                 >
                   {HORAS.map((hora, indice) => {
-                    const liberado = slotLiberado(coluna.data, hora);
+                    const liberado = slotLiberado(veiculo, coluna.data, hora);
 
                     return (
                       <button
@@ -477,9 +492,30 @@ function CalendarioVeiculos() {
 
                   {reservasDaColuna(coluna).map(({ reserva, segmento }) => {
                     const { altura } = segmento;
-                    const responsavel = reserva.usuario_detalhe?.nome;
                     const horario = horarioReserva(reserva);
+                    const atributos = {
+                      "data-situacao": SITUACAO_POR_STATUS[reserva.status] || "pendente",
+                      "data-continua-antes": segmento.continuaAntes,
+                      "data-continua-depois": segmento.continuaDepois,
+                      style: { top: segmento.top + 1, height: altura - 2 },
+                    };
 
+                    // A API só manda os detalhes ao responsável e ao admin; para os demais é só ocupação.
+                    if (!ehResponsavelOuAdmin(reserva)) {
+                      return (
+                        <div
+                          key={`${reserva.id}-${coluna.data}`}
+                          className={styles.reserva}
+                          title={`Veículo reservado\n${horario}`}
+                          {...atributos}
+                        >
+                          <span className={styles.reservaTitulo}>Veículo reservado</span>
+                          {altura > 28 && <span className={styles.reservaDetalhe}>{horario}</span>}
+                        </div>
+                      );
+                    }
+
+                    const responsavel = reserva.usuario_detalhe?.nome;
                     const textoTooltip = [
                       reserva.nome,
                       horario,
@@ -492,12 +528,9 @@ function CalendarioVeiculos() {
                         key={`${reserva.id}-${coluna.data}`}
                         type="button"
                         className={`${styles.reserva} ${reserva.recorrencia ? styles.recorrente : ""}`}
-                        data-situacao={SITUACAO_POR_STATUS[reserva.status] || "pendente"}
-                        data-continua-antes={segmento.continuaAntes}
-                        data-continua-depois={segmento.continuaDepois}
-                        style={{ top: segmento.top + 1, height: altura - 2 }}
                         title={textoTooltip}
                         onClick={() => setReservaDetalhe(reserva)}
+                        {...atributos}
                       >
                         {reserva.recorrencia && (
                           <Tooltip texto="Reserva recorrente">

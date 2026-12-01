@@ -35,7 +35,7 @@ import { GUIA } from '../../config/guias';
 const STATUS_ALTERAVEIS = {
   recurso_geral: ['PENDENTE', 'CONFIRMADA', 'AGUARDANDO_TERMO'],
   area: ['PENDENTE', 'CONFIRMADA'],
-  veiculo: ['PENDENTE', 'CONFIRMADA'],
+  veiculo: ['PENDENTE', 'AGUARDANDO_TERMO', 'CONFIRMADA'],
 };
 
 const MODALIDADES = {
