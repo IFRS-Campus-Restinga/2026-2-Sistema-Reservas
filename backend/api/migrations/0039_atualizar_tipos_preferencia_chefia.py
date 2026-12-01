@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('api', '0038_merge_20261130_2306'),
+        ('api', '0038_merge_20261130_1949'),
     ]
 
     operations = [

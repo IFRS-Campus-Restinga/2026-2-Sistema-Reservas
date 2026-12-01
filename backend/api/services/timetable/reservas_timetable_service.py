@@ -201,6 +201,7 @@ class ReservasTimetableService:
         qs = ReservaArea.objects.filter(
             status=StatusReserva.CONFIRMADA,
             celula_timetable__isnull=False,
+            celula_timetable__periodo_letivo__ativo=True,
         )
         if area is not None:
             qs = qs.filter(area=area)

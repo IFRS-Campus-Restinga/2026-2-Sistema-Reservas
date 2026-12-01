@@ -1,5 +1,7 @@
 import requests
 
+from .configuracao_service import obter_configuracao_grade
+
 class EdupageService:
     """
     Serviço responsável por realizar as requisições HTTP ao EduPage,
@@ -30,7 +32,7 @@ class EdupageService:
         # necessários para a próxima chamada.
         
         url_sessao = f"{self.base_url}/timetable/"
-        response = self.session.get(url_sessao)
+        response = self.session.get(url_sessao, timeout=(10, 60))
         response.raise_for_status()
         # Os cookies (como PHPSESSID) são armazenados automaticamente no objeto self.session
 
@@ -45,12 +47,13 @@ class EdupageService:
         # 2. Faz o POST para extrair os dados
         url_dados = f"{self.base_url}/timetable/server/regulartt.js?__func=regularttGetData"
         
+        configuracao = obter_configuracao_grade()
         payload = {
-            "__args": [None, "65"], 
+            "__args": [None, configuracao.grade_id],
             "__gsh": "00000000"
         }
 
-        response = self.session.post(url_dados, json=payload)
+        response = self.session.post(url_dados, json=payload, timeout=(10, 60))
         response.raise_for_status()
 
         dados_json = response.json()

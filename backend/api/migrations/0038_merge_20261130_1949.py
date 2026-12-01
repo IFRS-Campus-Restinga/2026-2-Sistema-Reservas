@@ -8,6 +8,9 @@ class Migration(migrations.Migration):
     dependencies = [
         ('api', '0034_alter_area_nome_minimo'),
         ('api', '0037_preferencianotificacao'),
+        # Esta folha já existia quando a migration foi aplicada nos bancos
+        # atuais; mantê-la como dependência evita reabrir o ramo de veículos.
+        ('api', '0038_merge_20261130_2306'),
     ]
 
     operations = [

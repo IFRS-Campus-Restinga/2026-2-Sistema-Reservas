@@ -4,19 +4,6 @@
   gap: 12px;
 }
 
-.contador {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background-color: var(--cor-marca-clara);
-  color: var(--cor-marca);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
 .lista {
   display: flex;
   flex-direction: column;

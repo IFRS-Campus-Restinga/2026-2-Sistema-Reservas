@@ -35,6 +35,9 @@ class ReservaAreaSerializer(serializers.ModelSerializer):
             "nome",
             "descricao",
             "status",
+            "motivo_cancelamento",
+            "cancelada_em",
+            "cancelada_por",
             "data",
             "horario_inicio",
             "horario_fim",
@@ -52,7 +55,7 @@ class ReservaAreaSerializer(serializers.ModelSerializer):
             "professor",
             "recorrencia",
         ]
-        read_only_fields = ["id", "status", "duracao", "usuario", "celula_timetable"]
+        read_only_fields = ["motivo_cancelamento", "cancelada_em", "cancelada_por", "id", "status", "duracao", "usuario", "celula_timetable"]
 
     def get_professor(self, obj):
         if getattr(obj, "celula_timetable", None):

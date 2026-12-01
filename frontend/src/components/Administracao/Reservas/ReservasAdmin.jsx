@@ -250,7 +250,6 @@ function ReservasAdmin() {
 
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totalReservas, setTotalReservas] = useState(0);
 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -329,7 +328,6 @@ function ReservasAdmin() {
 
       setReservas(resultado.results || []);
       setTotal(resultado.count || 0);
-      setTotalReservas(resultado.total_reservas ?? resultado.count ?? 0);
     } catch (falha) {
       if (falha.name === 'AbortError') {
         return;
@@ -766,11 +764,6 @@ function ReservasAdmin() {
       <BarraFiltros
         acoes={(
           <div className={styles.acoesRelatorio}>
-            {!carregando && !erro && (
-              <span className={styles.contador} role="status">
-                {totalReservas} {totalReservas === 1 ? 'reserva' : 'reservas'}
-              </span>
-            )}
             <RelatorioUso />
           </div>
         )}

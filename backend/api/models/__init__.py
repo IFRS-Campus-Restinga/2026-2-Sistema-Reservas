@@ -21,3 +21,4 @@ from .notificacao_model import Notificacao
 from .preferencia_notificacao_model import PreferenciaNotificacao
 
 from .documento_veiculo_model import DocumentoVeiculo, ControleFluxoVeiculo
+from .timetable.sincronizacao_model import ConfiguracaoTimetable, ExecucaoTimetable

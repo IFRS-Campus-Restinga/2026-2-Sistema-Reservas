@@ -1,8 +1,8 @@
-from datetime import date
 from django.db import transaction
 from api.models import Area
 from api.models.timetable import HorarioTimetable, PeriodoLetivo, CelulaTimetable
 from api.enumerations.timetable_enumerations.dia_semana_enum import DiaSemana
+from .configuracao_service import obter_configuracao_grade
 
 class CelulasService:
     """
@@ -11,29 +11,27 @@ class CelulasService:
     """
 
     def obter_semestre_atual(self):
-        """
-        Calcula o semestre letivo atual com base na data do servidor (ex: 2026/2).
-        Garante que ele seja marcado como ativo.
-        """
-        hoje = date.today()
-        semestre_numero = 1 if hoje.month <= 6 else 2
-        nome_semestre = f"{hoje.year}/{semestre_numero}"
-
-        # Busca ou cria o periodo letivo
-        periodo, _ = PeriodoLetivo.objects.get_or_create(
-            nome=nome_semestre,
+        """Obtém o período explicitamente associado ao ID da grade configurada."""
+        configuracao = obter_configuracao_grade()
+        periodo, _ = PeriodoLetivo.objects.update_or_create(
+            nome=configuracao.periodo_nome,
             defaults={
-                'data_inicio': date(hoje.year, 1, 1) if semestre_numero == 1 else date(hoje.year, 7, 1),
-                'data_fim': date(hoje.year, 6, 30) if semestre_numero == 1 else date(hoje.year, 12, 31),
+                'data_inicio': configuracao.data_inicio,
+                'data_fim': configuracao.data_fim,
                 'ativo': True,
-            }
+            },
         )
-        
-        # A data de sincronização só é registrada ao concluir todas as etapas.
-        if not _:
-            periodo.ativo = True
-            periodo.save()
-            
+        # Um nome novo no .env não pode deixar a grade anterior ativa no
+        # mesmo intervalo: isso duplicaria a visualização e os bloqueios.
+        periodos_antigos = PeriodoLetivo.objects.filter(
+            data_inicio__lte=configuracao.data_fim,
+            data_fim__gte=configuracao.data_inicio,
+        ).exclude(pk=periodo.pk)
+        ids_antigos = list(periodos_antigos.values_list('pk', flat=True))
+        if ids_antigos:
+            from .reservas_timetable_service import ReservasTimetableService
+            ReservasTimetableService.limpar_reservas_timetable(ids_antigos)
+            CelulaTimetable.objects.filter(periodo_letivo_id__in=ids_antigos).delete()
         return periodo
 
     def traduzir_dias(self, days):

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 import os
+from datetime import date
 from pathlib import Path
 import environ
 
@@ -19,6 +20,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env()
 environ.Env.read_env(BASE_DIR / '.env')
+
+
+def env_data_iso(nome):
+    valor = env(nome, default=None)
+    return date.fromisoformat(valor) if valor else None
+
 
 FRONTEND_DIR = BASE_DIR / "frontend"
 
@@ -100,8 +107,16 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        'OPTIONS': {'timeout': 30},
     }
 }
+
+# A sincronização do timetable não infere semestre pela data do servidor.
+# O identificador da grade e as datas letivas devem ser configurados juntos.
+EDUPAGE_TIMETABLE_ID = env("EDUPAGE_TIMETABLE_ID", default=None)
+TIMETABLE_PERIODO_NOME = env("TIMETABLE_PERIODO_NOME", default=None)
+TIMETABLE_PERIODO_INICIO = env_data_iso("TIMETABLE_PERIODO_INICIO")
+TIMETABLE_PERIODO_FIM = env_data_iso("TIMETABLE_PERIODO_FIM")
 
 
 # Password validation

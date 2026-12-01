@@ -89,10 +89,10 @@ def criar_notificacao_cancelamento(reserva):
     return notificacao
 
 
-def criar_notificacao_cancelamento_por_terceiro(reserva, ator):
+def criar_notificacao_cancelamento_por_terceiro(reserva, ator, mensagem=None):
     """Notifica o dono da reserva quando ela é cancelada por um administrador."""
     nome_ator = getattr(ator, 'nome', None) or getattr(ator, 'email', None) or 'administrador'
-    mensagem = f'Sua reserva "{reserva.nome}" foi cancelada pela administração ({nome_ator}).'
+    mensagem = mensagem or f'Sua reserva "{reserva.nome}" foi cancelada pela administração ({nome_ator}).'
 
     return _registrar_notificacao(
         usuario=reserva.usuario,

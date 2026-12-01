@@ -1,6 +1,8 @@
+from contextlib import ExitStack
 from api.services.fluxo_veiculo_service import escrita_reserva
 from .view_helpers import listar
 from api.permissions.regras_comuns import SomenteAdmin
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -52,7 +54,9 @@ class ConfirmarReservaView(APIView):
     permission_classes = [PodeConfirmarReserva]
 
     def post(self, request, pk):
-        with escrita_reserva(pk):
+        with ExitStack() as contexto:
+            contexto.enter_context(escrita_reservas_area())
+            contexto.enter_context(escrita_reserva(pk))
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -140,7 +144,9 @@ class CancelarReservaAdminView(APIView):
                 "motivo": "O motivo do cancelamento deve ter no máximo 500 caracteres."
             })
 
-        with escrita_reserva(pk):
+        with ExitStack() as contexto:
+            contexto.enter_context(escrita_reservas_area())
+            contexto.enter_context(escrita_reserva(pk))
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -150,6 +156,10 @@ class CancelarReservaAdminView(APIView):
                 ),
                 pk=pk,
             )
+
+            area = getattr(reserva, 'reservaarea', None)
+            if area and area.celula_timetable_id is not None:
+                raise ValidationError({'detail': 'Aulas do timetable são gerenciadas exclusivamente pela sincronização com o EduPage.'})
 
             status_cancelaveis = {
                 StatusReserva.AGUARDANDO_CHEFIA,

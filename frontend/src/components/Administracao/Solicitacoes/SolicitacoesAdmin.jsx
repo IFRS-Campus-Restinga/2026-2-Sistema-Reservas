@@ -318,13 +318,7 @@ export default function SolicitacoesAdmin({solicitacaoInicial = null}) {
 
   return (
     <section className={styles.pagina} aria-label="Solicitações">
-      <BarraFiltros
-        acoes={!carregando && !erro && (
-          <span className={styles.contador} role="status">
-            {lista.count} {lista.count === 1 ? 'solicitação' : 'solicitações'}
-          </span>
-        )}
-      >
+      <BarraFiltros>
         <Select valor={documento} aoAlterar={(valor) => filtrar(setDocumento, valor)} opcoes={DOCUMENTOS}
           valorTodos="todos" rotuloTodos="Termos e reservas" ariaLabel="Tipo de documento" />
         <Select valor={tipo} aoAlterar={filtrarTipo} opcoes={TIPOS}

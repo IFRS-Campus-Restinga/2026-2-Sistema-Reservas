@@ -5,7 +5,10 @@ import Select from '../../Select/Select';
 import AlertBanner from '../../AlertBanner/AlertBanner';
 import Tooltip from '../../Tooltip/Tooltip';
 import styles from './TimetableAdmin.module.css';
+import AgendamentoTimetable from './AgendamentoTimetable';
 import SkeletonGrade from '../../Skeleton/SkeletonGrade';
+import { useUsuario } from '../../../hooks/useUsuario';
+import { ehAdministradorMaster } from '../../../utils/permissoes';
 
 const PERIODOS_MATRIZ = [
   { id: 1, rotulo: '1', tempo: '7:30 - 8:20' },
@@ -32,8 +35,9 @@ const DIAS_ROTULOS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex']; // Exatamente como na 
 // Função para mapear o ID do edupage (1 a 16) para a linha do CSS Grid (linha 1 é o cabeçalho)
 const getGridRowStart = (id) => id + 1;
 
-function TimetableAdmin() {
-  const { timetableData, ultimaSincronizacao, isLoading, error, fetchTimetable, syncTimetable } = useTimetableStore();
+function TimetableGrade() {
+  const { timetableData, ultimaSincronizacao, isLoading, error, fetchTimetable, previewTimetable, syncTimetable } = useTimetableStore();
+  const master = ehAdministradorMaster(useUsuario());
   const [salaSelecionada, setSalaSelecionada] = useState('');
   const [sincronizando, setSincronizando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -50,14 +54,25 @@ function TimetableAdmin() {
     try {
       setSincronizando(true);
       setAviso(null);
-      const resultado = await syncTimetable();
+      const previa = await previewTimetable();
+      const exemplos = previa.conflitos.slice(0, 10).map(conflito =>
+        `• ${conflito.nome} — ${conflito.area}, ${new Date(`${conflito.data}T12:00:00`).toLocaleDateString('pt-BR')} ${conflito.inicio.slice(0, 5)}–${conflito.fim.slice(0, 5)}`
+      ).join('\n');
+      const restantes = previa.total_conflitos > 10 ? `\n… e mais ${previa.total_conflitos - 10} conflito(s).` : '';
+      const periodo = `${previa.periodo.nome} (${new Date(`${previa.periodo.inicio}T12:00:00`).toLocaleDateString('pt-BR')} a ${new Date(`${previa.periodo.fim}T12:00:00`).toLocaleDateString('pt-BR')})`;
+      const contexto = `Grade ${previa.grade_id} · período ${periodo}`;
+      const mensagem = previa.total_conflitos
+        ? `${contexto}\n\nA sincronização cancelará ${previa.total_conflitos} reserva(s) manual(is):\n\n${exemplos}${restantes}\n\nDeseja continuar?`
+        : `${contexto}\n\nA prévia encontrou ${previa.total_aulas} aula(s) e nenhuma reserva manual em conflito. Deseja sincronizar?`;
+      if (!window.confirm(mensagem)) return;
+      const resultado = await syncTimetable(previa.confirmacao);
       const detalhe = resultado?.total_reservas
-        ? ` (${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas)`
+        ? ` (${resultado.total_aulas} aulas e ${resultado.total_reservas} reservas de área criadas; ${resultado.total_canceladas ?? 0} reservas manuais canceladas)`
         : '';
       setAviso({ tipo: 'sucesso', mensagem: `Grade horária sincronizada com sucesso com o EduPage!${detalhe}` });
     } catch (err) {
       console.error(err);
-      setAviso({ tipo: 'erro', mensagem: 'Não foi possível sincronizar a grade horária.' });
+      setAviso({ tipo: 'erro', mensagem: err.response?.data?.erro || 'Não foi possível sincronizar a grade horária.' });
     } finally {
       setSincronizando(false);
     }
@@ -100,7 +115,7 @@ function TimetableAdmin() {
       <div className={styles.emptyContainer}>
         {informacaoSincronizacao}
         {avisos}
-        <button
+        {master && <button
           type="button"
           className={styles.botaoSincronizar} 
           onClick={handleSincronizar}
@@ -108,7 +123,7 @@ function TimetableAdmin() {
         >
           <RefreshCw size={16} className={sincronizando ? styles.girando : ''} />
           {sincronizando ? 'Tentando sincronizar...' : 'Tentar sincronizar agora'}
-        </button>
+        </button>}
       </div>
     );
   }
@@ -119,7 +134,7 @@ function TimetableAdmin() {
         {informacaoSincronizacao}
         {avisos}
         <p className={styles.empty}>Nenhuma aula cadastrada no banco de dados.</p>
-        <button
+        {master && <button
           type="button"
           className={styles.botaoSincronizar} 
           onClick={handleSincronizar}
@@ -127,7 +142,7 @@ function TimetableAdmin() {
         >
           <RefreshCw size={16} className={sincronizando ? styles.girando : ''} />
           {sincronizando ? 'Sincronizando com EduPage...' : 'Sincronizar com EduPage agora'}
-        </button>
+        </button>}
       </div>
     );
   }
@@ -220,7 +235,7 @@ function TimetableAdmin() {
               filtro
             />
           </label>
-          <Tooltip
+          {master && <Tooltip
             texto={
               sincronizando
                 ? 'Sincronização em andamento. Aguarde a conclusão.'
@@ -235,9 +250,9 @@ function TimetableAdmin() {
               disabled={sincronizando}
             >
               <RefreshCw size={15} className={sincronizando ? styles.girando : ''} />
-              {sincronizando ? 'Sincronizando...' : 'Sincronizar'}
+              {sincronizando ? 'Verificando...' : 'Sincronizar'}
             </button>
-          </Tooltip>
+          </Tooltip>}
         </div>
       </div>
 
@@ -286,4 +301,10 @@ function TimetableAdmin() {
   );
 }
 
-export default TimetableAdmin;
+export default function TimetableAdmin() {
+  const ultimaSincronizacao = useTimetableStore(state => state.ultimaSincronizacao);
+  return <>
+    <AgendamentoTimetable ultimaSincronizacao={ultimaSincronizacao} />
+    <TimetableGrade />
+  </>;
+}
