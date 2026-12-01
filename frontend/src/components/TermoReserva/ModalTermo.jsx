@@ -5,6 +5,7 @@ import TermoReserva from './TermoReserva';
 export default function ModalTermo({ reserva, rejeitar = false, tipoDocumento = 'responsabilidade', aoFechar, aoAtualizar }) {
   const [processando, setProcessando] = useState(false);
   const titulos = {
+    chefia: 'Autorização da reserva de veículo',
     responsabilidade: 'Termo de responsabilidade',
     retirada: 'Termo de retirada de veículo',
     devolucao: 'Termo de devolução de veículo',

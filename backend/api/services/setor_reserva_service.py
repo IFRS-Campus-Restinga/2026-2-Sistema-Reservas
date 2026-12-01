@@ -27,6 +27,9 @@ def filtrar_pelo_setor_do_admin(reservas, usuario):
 
 def administradores_responsaveis(reserva):
     administradores = get_user_model().objects.filter(filtro_usuario_admin(), is_active=True).distinct()
+    if hasattr(reserva, 'reservaveiculo'):
+        from api.services.fluxo_veiculo_service import pode_autorizar_veiculo
+        return [admin for admin in administradores if pode_autorizar_veiculo(admin)]
     setor = (
         Reserva.objects.filter(pk=reserva.pk)
         .annotate(setor_responsavel=_setor_da_reserva())

@@ -1,6 +1,6 @@
+from api.services.fluxo_veiculo_service import escrita_reserva
 from .view_helpers import listar
 from api.permissions.regras_comuns import SomenteAdmin
-from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -52,7 +52,7 @@ class ConfirmarReservaView(APIView):
     permission_classes = [PodeConfirmarReserva]
 
     def post(self, request, pk):
-        with transaction.atomic():
+        with escrita_reserva(pk):
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -82,12 +82,17 @@ class ConfirmarReservaView(APIView):
                     )
                 })
 
+            if getattr(reserva, 'reservaveiculo', None) is not None:
+                from api.services.fluxo_veiculo_service import exigir_infra
+                exigir_infra(request.user)
             entidade = _entidade_reserva(reserva)
             if entidade is None:
                 raise ValidationError({
                     "detail": "Não foi possível identificar o tipo desta reserva."
                 })
 
+            if reserva_veiculo is not None and reserva_veiculo.fluxo_chefia:
+                raise ValidationError('Autorize a reserva pela análise do documento da chefia em Solicitações.')
             antes = foto(reserva)
             devolucao = None
             if entidade == EntidadeAuditoria.RESERVA_VEICULO:
@@ -135,7 +140,7 @@ class CancelarReservaAdminView(APIView):
                 "motivo": "O motivo do cancelamento deve ter no máximo 500 caracteres."
             })
 
-        with transaction.atomic():
+        with escrita_reserva(pk):
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -147,6 +152,7 @@ class CancelarReservaAdminView(APIView):
             )
 
             status_cancelaveis = {
+                StatusReserva.AGUARDANDO_CHEFIA,
                 StatusReserva.PENDENTE,
                 StatusReserva.CONFIRMADA,
                 StatusReserva.AGUARDANDO_TERMO,
@@ -158,6 +164,9 @@ class CancelarReservaAdminView(APIView):
                     "status": "Esta reserva não pode mais ser cancelada."
                 })
 
+            if getattr(reserva, 'reservaveiculo', None) is not None:
+                from api.services.fluxo_veiculo_service import exigir_infra
+                exigir_infra(request.user)
             entidade = _entidade_reserva(reserva)
 
             if entidade is None:

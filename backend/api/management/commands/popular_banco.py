@@ -565,8 +565,8 @@ def popular_reservas_veiculos():
         or usuarios[0]
     )
     dados_reservas = [
-        ('Viagem administrativa', 'ABC1D23', 1, time(8), 1, time(12), 'Campus Porto Alegre', 'Reunião institucional', 8, StatusReserva.PENDENTE),
-        ('Visita técnica', 'DEF4567', 3, time(14), 3, time(18), 'Parque Tecnológico', 'Visita técnica institucional', 4, StatusReserva.PENDENTE),
+        ('Viagem administrativa', 'ABC1D23', 1, time(8), 1, time(12), 'Campus Porto Alegre', 'Reunião institucional', 8, StatusReserva.AGUARDANDO_CHEFIA),
+        ('Visita técnica', 'DEF4567', 3, time(14), 3, time(18), 'Parque Tecnológico', 'Visita técnica institucional', 4, StatusReserva.AGUARDANDO_CHEFIA),
     ]
 
     criados = 0
@@ -587,6 +587,7 @@ def popular_reservas_veiculos():
                 'destino': destino,
                 'finalidade': finalidade,
                 'quantidade_passageiros': ocupantes,
+                'passageiros': usuario.nome,
             },
         )
         if criada and reserva.status != status:
@@ -881,6 +882,8 @@ def popular_demonstracao():
     criados += _criar_reservas_area_demonstracao(usuarios, hoje)
     criados += _criar_reservas_recurso_demonstracao(usuarios, hoje)
     criados += _criar_reserva_veiculo_demonstracao(usuarios, hoje)
+    from api.services.seed_veiculos_service import popular_fluxo_veiculos
+    criados += popular_fluxo_veiculos(usuarios)
     return criados
 
 POPULADORES = [

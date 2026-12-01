@@ -6,6 +6,7 @@ from api.services.notificacao_service import TIPO_TERMO_POR_NOTIFICACAO, TIPOS_N
 from api.services.termo_service import reserva_concreta
 
 DOCUMENTO_POR_TIPO_TERMO = {
+    TipoTermo.CHEFIA_VEICULO: 'chefia',
     TipoTermo.RESPONSABILIDADE: 'responsabilidade',
     TipoTermo.RETIRADA_VEICULO: 'retirada',
     TipoTermo.DEVOLUCAO_VEICULO: 'devolucao',

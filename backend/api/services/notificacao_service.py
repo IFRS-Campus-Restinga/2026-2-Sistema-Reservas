@@ -14,6 +14,12 @@ from api.services.preferencia_notificacao_service import recebe_no_sistema
 DIAS_AVISO_VENCIMENTO_GRUPO = 7
 
 NOTIFICACOES_TERMO_OPERACIONAL = {
+    TipoTermo.CHEFIA_VEICULO: {
+        'nome': 'autorização da chefia', 'enviado': TipoNotificacao.CHEFIA_ENVIADA,
+        'reenviado': TipoNotificacao.CHEFIA_ENVIADA, 'aprovado': TipoNotificacao.CHEFIA_APROVADA,
+        'rejeitado': TipoNotificacao.CHEFIA_REJEITADA,
+        'apos_aprovacao': 'A reserva foi autorizada pela Infraestrutura. Aguarde a etapa de retirada.',
+    },
     TipoTermo.RETIRADA_VEICULO: {
         'nome': 'retirada',
         'enviado': TipoNotificacao.RETIRADA_ENVIADA,

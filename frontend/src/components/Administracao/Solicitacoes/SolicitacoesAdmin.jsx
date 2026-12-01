@@ -20,6 +20,7 @@ import { GUIA } from '../../../config/guias';
 const TIPOS = [{ valor: 'area', rotulo: 'Áreas' }, { valor: 'veiculo', rotulo: 'Veículos' }, { valor: 'recurso_geral', rotulo: 'Recursos gerais' }];
 const DOCUMENTOS = [
   { valor: 'responsabilidade', rotulo: 'Responsabilidade' },
+  { valor: 'chefia', rotulo: 'Autorização da chefia / Infraestrutura' },
   { valor: 'retirada', rotulo: 'Retirada de veículo' },
   { valor: 'devolucao', rotulo: 'Devolução de veículo' },
 ];

@@ -121,6 +121,7 @@ RECORRENCIA_VEICULO = ModalidadeRecorrencia(
     validar_ocorrencia=_validar_ocorrencia_veiculo,
     antecedencia=lambda usuario: timedelta(0) if usuario_e_admin(usuario) else PRAZO_GERENCIAMENTO,
     apos_edicao=invalidar_termo_apos_edicao,
+    status_alteraveis=(StatusReserva.AGUARDANDO_CHEFIA, StatusReserva.PENDENTE, StatusReserva.CONFIRMADA),
     margem_entre_ocorrencias=MARGEM_ENTRE_RESERVAS,
 )
 
@@ -420,7 +421,10 @@ def editar_recorrencia(modalidade, recorrencia, ator, dados_edicao):
 
     for serializer in serializers:
         antes = foto(serializer.instance)
-        modalidade.apos_edicao(serializer.instance, serializer.validated_data)
+        if modalidade == RECORRENCIA_VEICULO:
+            invalidar_termo_apos_edicao(serializer.instance, serializer.validated_data, ator)
+        else:
+            modalidade.apos_edicao(serializer.instance, serializer.validated_data)
         serializer.save()
         alteradas.append((serializer.instance, antes))
 

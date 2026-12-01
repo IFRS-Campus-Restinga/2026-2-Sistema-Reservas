@@ -19,3 +19,5 @@ from .log_auditoria_model import LogAuditoria
 from .termo_responsabilidade_model import TermoResponsabilidade
 from .notificacao_model import Notificacao
 from .preferencia_notificacao_model import PreferenciaNotificacao
+
+from .documento_veiculo_model import DocumentoVeiculo, ControleFluxoVeiculo
