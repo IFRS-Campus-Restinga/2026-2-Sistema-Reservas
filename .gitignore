@@ -149,6 +149,8 @@ activemq-data/
 
 # Environments
 .env
+.env.example
+.env_example
 .envrc
 .venv
 env/
@@ -222,3 +224,6 @@ backend/frontend/*
 
 backend/private_media/
 dev_auth/
+docs/PB
+docs/PB.pdf
+backend/.env.example

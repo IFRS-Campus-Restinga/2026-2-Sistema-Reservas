@@ -1,3 +1,5 @@
+import copy
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, F, IntegerField, Max, Min, Q, Value, When
@@ -9,8 +11,9 @@ from rest_framework.response import Response
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.models.reserva_model import Reserva
 from api.pagination import PaginacaoPadrao
-from api.services.filtros_listagem import filtrar_listagem
+from api.services.filtros_listagem import filtrar_listagem, periodo_do_parametro
 from api.services.auditoria import foto, registrar_auditoria
+from api.services.timetable.reservas_timetable_service import ReservasTimetableService
 
 class BuscarObjetoComPermissaoMixin:
     queryset = None
@@ -40,6 +43,7 @@ def _data_fim(reserva):
 
 # Cada série vira um item: a próxima reserva em aberto, com as demais em "ocorrencias"
 def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
+    data_inicio, data_fim = periodo_do_parametro(request.query_params)
     grupos = (
         reservas.order_by()
         .annotate(reserva_avulsa=Case(
@@ -57,6 +61,16 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
     por_grupo = {}
     for reserva in reservas.filter(Q(recorrencia_id__in=ids_series) | Q(pk__in=ids_avulsas)):
         chave = ('serie', reserva.recorrencia_id) if reserva.recorrencia_id else ('reserva', reserva.pk)
+        area_reserva = getattr(reserva, 'reservaarea', None)
+        if area_reserva is not None and area_reserva.celula_timetable_id is not None:
+            # Aulas da timetable têm uma única reserva base, projetada semanalmente no período
+            projetadas = []
+            for projetada in ReservasTimetableService.projetar_reserva(area_reserva, data_inicio, data_fim):
+                ocorrencia = copy.copy(reserva)
+                ocorrencia.data = projetada.data
+                projetadas.append(ocorrencia)
+            por_grupo[chave] = projetadas or [reserva]
+            continue
         por_grupo.setdefault(chave, []).append(reserva)
     pagina = [
         por_grupo[('serie', g['recorrencia_id'])] if g['recorrencia_id'] else por_grupo[('reserva', g['reserva_avulsa'])]
@@ -75,14 +89,33 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
                    (_data_fim(r), r.horario_fim) >= (agora.date(), agora.time().replace(tzinfo=None))]
         principal = (futuras or grupo)[0]
         dados = serializer_class(principal).data
-        if principal.recorrencia_id:
+        area_principal = getattr(principal, 'reservaarea', None)
+        if area_principal is not None and area_principal.celula_timetable_id is not None:
+            todas_semestre = list(ReservasTimetableService.projetar_reserva(area_principal, None, None))
+            dados.update(
+                primeira_data=todas_semestre[0].data if todas_semestre else principal.data,
+                ultima_data=todas_semestre[-1].data if todas_semestre else principal.data,
+                total_ocorrencias=len(todas_semestre) or 1,
+                ocorrencias=serializer_class(grupo, many=True).data,
+            )
+        elif principal.recorrencia_id:
             serie = series[principal.recorrencia_id]
             dados.update(primeira_data=serie['primeira'], ultima_data=serie['ultima'],
                          total_ocorrencias=serie['total'],
                          ocorrencias=serializer_class(grupo, many=True).data)
         resultados.append(dados)
     resposta = paginator.get_paginated_response(resultados)
-    resposta.data['total_reservas'] = reservas.order_by().count()
+    reservas_timetable = reservas.filter(reservaarea__celula_timetable__isnull=False).select_related(
+        'reservaarea__celula_timetable__periodo_letivo',
+    )
+    total_timetable = sum(
+        sum(1 for _ in ReservasTimetableService.projetar_reserva(reserva.reservaarea, data_inicio, data_fim))
+        for reserva in reservas_timetable
+    )
+    total_demais = reservas.filter(
+        Q(reservaarea__isnull=True) | Q(reservaarea__celula_timetable__isnull=True)
+    ).order_by().count()
+    resposta.data['total_reservas'] = total_demais + total_timetable
     return resposta
 
 

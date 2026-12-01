@@ -7,9 +7,10 @@ import { createServer } from 'vite';
 
 const RAIZ_FRONTEND = path.resolve(import.meta.dirname, '..');
 
-describe('Gerenciamento de reservas do grupo pelo criador (Frontend)', () => {
+describe('Visualização somente leitura de reservas do grupo e bloqueio de cancelamento (Frontend)', () => {
   let vite;
   let CardGrupo;
+  let ModalDetalheReserva;
 
   before(async () => {
     vite = await createServer({
@@ -20,6 +21,9 @@ describe('Gerenciamento de reservas do grupo pelo criador (Frontend)', () => {
     });
 
     ({ default: CardGrupo } = await vite.ssrLoadModule('/src/components/Grupos/CardGrupo/CardGrupo.jsx'));
+    ({ default: ModalDetalheReserva } = await vite.ssrLoadModule(
+      '/src/components/ModalDetalheReserva/ModalDetalheReserva.jsx'
+    ));
   });
 
   after(async () => {
@@ -64,10 +68,63 @@ describe('Gerenciamento de reservas do grupo pelo criador (Frontend)', () => {
     assert.doesNotMatch(htmlServidores, /Ver reservas do grupo/);
   });
 
-  test('unitário: ModalReservasGrupo carrega sem erros e renderiza filtros com props corretas', async () => {
+  test('unitário: ModalReservasGrupo carrega sem erros', async () => {
     const { default: ModalReservasGrupo } = await vite.ssrLoadModule(
       '/src/components/Grupos/ModalReservasGrupo/ModalReservasGrupo.jsx'
     );
     assert.equal(typeof ModalReservasGrupo, 'function');
+  });
+
+  test('unitário: ModalDetalheReserva em modo somenteLeitura oculta botões Editar e Cancelar', () => {
+    const reserva = {
+      id: 10,
+      nome: 'Estudo de Redes',
+      status: 'CONFIRMADA',
+      tipo_reserva: 'INTERNA',
+      data: '2026-12-10',
+      horario_inicio: '14:00:00',
+      horario_fim: '16:00:00',
+    };
+
+    const htmlSomenteLeitura = renderToStaticMarkup(
+      React.createElement(ModalDetalheReserva, {
+        reserva,
+        modalidade: 'Área',
+        item: 'Lab 101',
+        responsavel: 'João Aluno',
+        somenteLeitura: true,
+        aoFechar: () => {},
+      })
+    );
+
+    assert.doesNotMatch(htmlSomenteLeitura, /> Editar</);
+    assert.doesNotMatch(htmlSomenteLeitura, /> Cancelar</);
+  });
+
+  test('unitário: ModalDetalheReserva desabilita Editar e Cancelar quando aluno perdeu vigência do grupo', () => {
+    const reserva = {
+      id: 11,
+      nome: 'Estudo Antigo',
+      status: 'CONFIRMADA',
+      tipo_reserva: 'INTERNA',
+      data: '2026-12-10',
+      horario_inicio: '14:00:00',
+      horario_fim: '16:00:00',
+    };
+
+    const htmlBloqueado = renderToStaticMarkup(
+      React.createElement(ModalDetalheReserva, {
+        reserva,
+        modalidade: 'Área',
+        item: 'Lab 101',
+        responsavel: 'João Aluno',
+        motivoAcoesIndisponiveis: 'Você não possui mais autorização vigente para editar ou cancelar esta reserva.',
+        aoFechar: () => {},
+      })
+    );
+
+    assert.match(htmlBloqueado, /Você não possui mais autorização vigente para editar ou cancelar esta reserva\./);
+    assert.match(htmlBloqueado, /<button type="button" disabled="">.*Editar<\/button>/);
+    assert.match(htmlBloqueado, /<button type="button" class="[^"]*" disabled="">.*Cancelar<\/button>/);
   });
 });

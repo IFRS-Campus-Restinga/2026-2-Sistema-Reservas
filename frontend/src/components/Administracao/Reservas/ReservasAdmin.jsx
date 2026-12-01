@@ -118,9 +118,10 @@ function detalheSecundario(reserva) {
   const item = reserva.item || {};
 
   if (reserva.modalidade === 'area') {
-    return item.bloco
-      ? `Bloco ${item.bloco}`
-      : '—';
+    if (!item.bloco) return '—';
+    return /^bloco\b/i.test(String(item.bloco).trim())
+      ? item.bloco
+      : `Bloco ${item.bloco}`;
   }
 
   if (reserva.modalidade === 'veiculo') {
@@ -138,6 +139,13 @@ function ehSerie(reserva) {
     !reserva.ehOcorrenciaIndividual &&
     reserva.ocorrencias?.length
   );
+}
+
+
+function chaveSerie(reserva) {
+  return reserva?.detalhes?.celula_timetable
+    ? `timetable-${reserva.detalhes.celula_timetable}`
+    : reserva?.recorrencia?.id;
 }
 
 
@@ -420,14 +428,14 @@ function ReservasAdmin() {
 
 
   function renderizarOcorrencias(reserva) {
-    if (!ehSerie(reserva) || !seriesExpandidas[reserva.recorrencia.id]) {
+    if (!ehSerie(reserva) || !seriesExpandidas[chaveSerie(reserva)]) {
       return null;
     }
 
     return (
       <ul className={styles.ocorrencias}>
         {reserva.ocorrencias.map((ocorrencia) => (
-          <li key={ocorrencia.id}>
+          <li key={`${ocorrencia.id}-${ocorrencia.data}`}>
             <button
               type="button"
               className={styles.ocorrencia}
@@ -548,7 +556,7 @@ function ReservasAdmin() {
         }
 
         const expandida = Boolean(
-          seriesExpandidas[reserva.recorrencia.id]
+          seriesExpandidas[chaveSerie(reserva)]
         );
 
         return (
@@ -559,7 +567,7 @@ function ReservasAdmin() {
               aria-expanded={expandida}
               aria-label={`${expandida ? 'Recolher' : 'Expandir'} reservas da série ${reserva.nome}`}
               onClick={() =>
-                alternarSerie(reserva.recorrencia.id)
+                alternarSerie(chaveSerie(reserva))
               }
             >
               {expandida
