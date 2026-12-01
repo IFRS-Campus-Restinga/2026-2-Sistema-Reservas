@@ -177,6 +177,7 @@
 }
 
 .status[data-status='PENDENTE'],
+.status[data-status='AGUARDANDO_CHEFIA'],
 .status[data-status='AGUARDANDO_TERMO'],
 .status[data-status='AGUARDANDO_TERMO_DEVOLUCAO'] {
   background: #fef3c7;

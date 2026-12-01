@@ -93,6 +93,7 @@
 
 .situacao[data-status="AGUARDANDO_ENVIO_TERMO"],
 .situacao[data-status="AGUARDANDO_ENVIO_TERMO_RETIRADA"],
+.situacao[data-status="AGUARDANDO_CHEFIA"],
 .situacao[data-status="AGUARDANDO_TERMO"],
 .situacao[data-status="AGUARDANDO_TERMO_DEVOLUCAO"] {
   color: #ea580c;

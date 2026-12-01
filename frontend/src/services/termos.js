@@ -36,15 +36,16 @@ export function buscarTermoOperacional(id, tipo) {
   return requisitar(`/api/reservas/${id}/termo-operacional/${tipo}/`);
 }
 
-export function enviarTermoOperacional(id, tipo, arquivo) {
+export function enviarTermoOperacional(id, tipo, arquivo, documentoId) {
   const dados = new FormData();
   dados.append('arquivo', arquivo);
+  dados.append('documento_id', documentoId || '');
   return requisitar(`/api/reservas/${id}/termo-operacional/${tipo}/`, { method: 'POST', body: dados });
 }
 
-export function analisarTermoOperacional(id, tipo, termoId, status, motivo) {
+export function analisarTermoOperacional(id, tipo, termoId, status, motivo, adicionais = {}) {
   return requisitar(`/api/reservas/${id}/termo-operacional/${tipo}/analise/`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ termo_id: termoId, status, motivo }),
+    body: JSON.stringify({ termo_id: termoId, status, motivo, ...adicionais }),
   });
 }

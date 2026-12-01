@@ -28,6 +28,7 @@
   background: #fb923c;
 }
 
+.barraStatus[data-status="aguardando_chefia"],
 .barraStatus[data-status="aguardando_termo"],
 .barraStatus[data-status="aguardando_envio_termo"],
 .barraStatus[data-status="aguardando_envio_termo_retirada"],
@@ -187,6 +188,7 @@
   color: #ea580c;
 }
 
+.badgeStatus[data-status="aguardando_chefia"],
 .badgeStatus[data-status="aguardando_termo"],
 .badgeStatus[data-status="aguardando_envio_termo"],
 .badgeStatus[data-status="aguardando_envio_termo_retirada"],
