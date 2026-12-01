@@ -1,6 +1,8 @@
 from datetime import timedelta
 from uuid import uuid4
 
+from django.core import signing
+from django.db import transaction
 from django.utils import timezone
 from api.models.timetable import PeriodoLetivo
 
@@ -11,7 +13,8 @@ from .controle_service import escrita_reservas_area, horario_do_dia, proximo_hor
 from .estrutura_timetable_service import EstruturaTimetableService
 from .celulas_service import CelulasService
 from .reservas_timetable_service import ReservasTimetableService
-from .conflitos_service import cancelar_conflitos
+from .configuracao_service import ConfiguracaoTimetableInvalida, obter_configuracao_grade
+from .conflitos_service import cancelar_conflitos, prever_conflitos
 
 
 def ultima_sincronizacao():
@@ -30,6 +33,33 @@ class SincronizacaoEmAndamento(Exception):
     pass
 
 
+class PreviaDesatualizada(ValueError):
+    pass
+
+
+SALT_PREVIA = 'timetable.previa.v1'
+VALIDADE_PREVIA_SEGUNDOS = 10 * 60
+
+
+def _dados_confirmacao(configuracao, conflitos):
+    return {
+        'grade_id': configuracao.grade_id,
+        'periodo': configuracao.periodo_nome,
+        'reservas': sorted(conflito['reserva_id'] for conflito in conflitos),
+    }
+
+
+def _validar_confirmacao(token, configuracao, conflitos):
+    try:
+        confirmados = signing.loads(token, salt=SALT_PREVIA, max_age=VALIDADE_PREVIA_SEGUNDOS)
+    except (signing.BadSignature, signing.SignatureExpired) as erro:
+        raise PreviaDesatualizada('A prévia expirou ou é inválida. Gere uma nova prévia antes de sincronizar.') from erro
+    if confirmados != _dados_confirmacao(configuracao, conflitos):
+        raise PreviaDesatualizada(
+            'A grade ou as reservas em conflito mudaram desde a prévia. Revise uma nova prévia antes de sincronizar.'
+        )
+
+
 def validar_tabelas(tabelas):
     if not isinstance(tabelas, list):
         raise ValueError('Resposta inválida do EduPage.')
@@ -38,10 +68,45 @@ def validar_tabelas(tabelas):
         if not isinstance(por_nome.get(nome), list):
             raise ValueError(f'Tabela obrigatória ausente ou inválida: {nome}.')
     if not por_nome['cards'] or not por_nome['lessons'] or not por_nome['classrooms']:
-        raise ValueError('Grade vazia recebida do EduPage. A grade anterior foi preservada.')
+        raise ValueError(
+            'Grade vazia recebida do EduPage para o ID configurado. '
+            'Confira EDUPAGE_TIMETABLE_ID e o período letivo; a grade anterior foi preservada.'
+        )
 
 
-def sincronizar(usuario=None, automatica=False):
+def prever_sincronizacao():
+    """Monta a nova grade em uma transação revertida e retorna os conflitos sem alterar o banco."""
+    configuracao = obter_configuracao_grade()
+    estrutura = EstruturaTimetableService()
+    tabelas = estrutura.api_service.obter_tabelas_brutas()
+    validar_tabelas(tabelas)
+    with escrita_reservas_area():
+        estrutura.preparar_estrutura(tabelas)
+        celulas = CelulasService().processar_e_salvar_aulas(tabelas)
+        if not celulas:
+            raise ValueError('Nenhuma aula válida encontrada. A grade anterior foi preservada.')
+        conflitos = prever_conflitos(celulas)
+        resultado = {
+            'total_aulas': len(celulas),
+            'total_conflitos': len(conflitos),
+            'conflitos': conflitos,
+            'periodo': {
+                'nome': configuracao.periodo_nome,
+                'inicio': configuracao.data_inicio.isoformat(),
+                'fim': configuracao.data_fim.isoformat(),
+            },
+            'grade_id': configuracao.grade_id,
+            'confirmacao': signing.dumps(
+                _dados_confirmacao(configuracao, conflitos),
+                salt=SALT_PREVIA,
+                compress=True,
+            ),
+        }
+        transaction.set_rollback(True)
+    return resultado
+
+
+def sincronizar(usuario=None, automatica=False, confirmacao=None):
     agora = timezone.now()
     with escrita_reservas_area() as config:
         if automatica:
@@ -81,6 +146,7 @@ def sincronizar(usuario=None, automatica=False):
             prevista_para=config.proxima_execucao if automatica else None, iniciada_em=agora,
         )
     try:
+        configuracao_grade = obter_configuracao_grade()
         estrutura = EstruturaTimetableService()
         # Rede fora da transação: usuários podem reservar durante a consulta.
         tabelas = estrutura.api_service.obter_tabelas_brutas()
@@ -92,6 +158,8 @@ def sincronizar(usuario=None, automatica=False):
             celulas = CelulasService().processar_e_salvar_aulas(tabelas)
             if not celulas:
                 raise ValueError('Nenhuma aula válida encontrada. A grade anterior foi preservada.')
+            if confirmacao:
+                _validar_confirmacao(confirmacao, configuracao_grade, prever_conflitos(celulas))
             total = ReservasTimetableService.gerar_reservas_das_celulas(celulas)
             cancelamentos = cancelar_conflitos(celulas, execucao)
             instante = sincronizacao_concluida()
@@ -127,6 +195,10 @@ def sincronizar(usuario=None, automatica=False):
                 config.token = None
                 config.bloqueado_ate = None
                 if automatica:
-                    config.tentar_apos = timezone.now() + timedelta(minutes=5)
+                    config.tentar_apos = (
+                        proximo_horario(timezone.now())
+                        if isinstance(erro, ConfiguracaoTimetableInvalida)
+                        else timezone.now() + timedelta(minutes=5)
+                    )
                 config.save()
         raise

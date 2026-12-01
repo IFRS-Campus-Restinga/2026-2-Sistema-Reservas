@@ -17,7 +17,7 @@ from api.views.grupo_view import (
 )
 from api.views.membro_grupo_view import MembroGrupoListCreateView, MembroGrupoCandidatosView, MembroGrupoDetailView
 from api.views.veiculo_view import VeiculoCreateView, VeiculoDetailView
-from api.views.timetable_view import TimetableView
+from api.views.timetable_view import TimetablePreviaView, TimetableView
 from api.views.log_auditoria_view import LogAuditoriaListView, LogAuditoriaDetailView
 from api.views.reserva_recurso_geral_view import ReservaRecursoGeralListCreateView, ReservaRecursoGeralDetailView, DisponibilidadeRecursoGeralView
 from api.views.reserva_area_view import (
@@ -86,6 +86,7 @@ urlpatterns = [
     path("veiculos/", VeiculoCreateView.as_view(), name="veiculo-list"),
     path("veiculos/<int:pk>/", VeiculoDetailView.as_view(), name="veiculo-detail"),
     path('timetable/agendamento/', TimetableAgendamentoView.as_view(), name='timetable-agendamento'),
+    path('timetable/previa/', TimetablePreviaView.as_view(), name='timetable-previa'),
     path('timetable/', TimetableView.as_view(), name='timetable-list'),
     path('auditoria/', LogAuditoriaListView.as_view(), name='log-auditoria-list'),
     path('auditoria/<int:pk>/', LogAuditoriaDetailView.as_view(), name='log-auditoria-detail'),

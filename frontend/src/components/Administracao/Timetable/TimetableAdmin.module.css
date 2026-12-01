@@ -250,9 +250,11 @@
 .statusFlag[data-ativo="true"] { color: #047857; background: #d1fae5; }
 .statusFlag[data-ativo="false"] { color: #6b7280; background: #f3f4f6; }
 .agendaInfo { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12px; color: #4b5563; }
+.agendaAviso { margin: 6px 220px 0 0; color: #b45309; font-size: 12px; }
 @media (max-width: 700px) {
   .agendaCabecalho { display: flex; align-items: flex-start; flex-direction: column; gap: 8px; }
   .agendaForm,
   .agendaCabecalho > .statusFlag { position: static; transform: none; }
   .agendaForm { width: 100%; }
+  .agendaAviso { margin-right: 0; }
 }

@@ -3,8 +3,15 @@ from rest_framework.response import Response
 from rest_framework import status
 import logging
 from api.permissions.escrita_admin import EscritaAdmin
+from api.permissions.timetable_permissions import PodeConfigurarTimetable
 from api.models.timetable.celula_timetable_model import CelulaTimetable
-from api.services.timetable.sincronizacao_service import ultima_sincronizacao, sincronizar, SincronizacaoEmAndamento
+from api.services.timetable.sincronizacao_service import (
+    PreviaDesatualizada,
+    SincronizacaoEmAndamento,
+    prever_sincronizacao,
+    sincronizar,
+    ultima_sincronizacao,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -13,9 +20,10 @@ class TimetableView(APIView):
     """
     Endpoint para consulta e sincronização da grade horária (Timetable).
     - GET: Retorna a grade horária agrupada por Sala e Dia da Semana (leitura para usuários autenticados).
-    - POST: Dispara a sincronização completa com o EduPage (restrito a Administradores via EscritaAdmin).
+    - POST: Dispara a sincronização após prévia e confirmação (restrito a administrador master).
     """
-    permission_classes = [EscritaAdmin]
+    def get_permissions(self):
+        return [EscritaAdmin() if self.request.method in ('GET', 'HEAD', 'OPTIONS') else PodeConfigurarTimetable()]
 
     def get(self, request):
         # 1. Busca todas as células cadastradas no banco
@@ -52,8 +60,14 @@ class TimetableView(APIView):
         return Response(dados_organizados, status=status.HTTP_200_OK)
 
     def post(self, request):
+        confirmacao = request.data.get('confirmacao_previa')
+        if not isinstance(confirmacao, str) or not confirmacao:
+            return Response(
+                {'erro': 'Consulte a prévia e confirme os possíveis cancelamentos antes de sincronizar.'},
+                status=400,
+            )
         try:
-            execucao = sincronizar(usuario=request.user)
+            execucao = sincronizar(usuario=request.user, confirmacao=confirmacao)
             return Response({
                 'mensagem': 'Timetable sincronizada com sucesso com o EduPage.',
                 'execucao_id': execucao.pk,
@@ -64,6 +78,21 @@ class TimetableView(APIView):
             })
         except SincronizacaoEmAndamento as erro:
             return Response({'erro': str(erro)}, status=409)
+        except PreviaDesatualizada as erro:
+            return Response({'erro': str(erro)}, status=409)
         except Exception:
             logger.exception('Falha ao sincronizar timetable')
-            return Response({'erro': 'Não foi possível sincronizar. A grade anterior e as reservas foram preservadas. Consulte o histórico.'}, status=502)
+            return Response({'erro': 'Não foi possível sincronizar. A grade anterior e as reservas foram preservadas.'}, status=502)
+
+
+class TimetablePreviaView(APIView):
+    permission_classes = [PodeConfigurarTimetable]
+
+    def post(self, request):
+        try:
+            return Response(prever_sincronizacao())
+        except SincronizacaoEmAndamento as erro:
+            return Response({'erro': str(erro)}, status=409)
+        except Exception as erro:
+            logger.exception('Falha ao simular sincronização do timetable')
+            return Response({'erro': str(erro)}, status=502)
