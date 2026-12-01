@@ -1,4 +1,5 @@
 export const STATUS_RESERVA_LABEL = {
+  aguardando_chefia: 'Aguardando documento da chefia',
   confirmada: "Confirmada",
   pendente: "Pendente",
   cancelada: "Cancelada",
@@ -9,6 +10,7 @@ export const STATUS_RESERVA_LABEL = {
 };
 
 export const SITUACAO_RESERVA_LABEL = {
+  aguardando_chefia: 'Aguardando documento da chefia',
   aguardando_confirmacao: 'Aguardando confirmação',
   aguardando_envio_termo: 'Aguardando envio do termo',
   termo_em_analise: 'Termo em análise',

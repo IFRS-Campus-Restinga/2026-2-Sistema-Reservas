@@ -20,7 +20,7 @@ function CardGrupo({ grupo, aoEditar, aoExcluir, aoCopiar, aoAtualizar }) {
     }
 
     return (
-        <div className={styles.card}>
+        <div className={styles.card} data-guia="grupo-card">
             <div className={styles.cabecalho}>
                 <h3 className={styles.nome}>{grupo.nome}</h3>
                 <div className={styles.acoesCabecalho}>
@@ -72,7 +72,7 @@ function CardGrupo({ grupo, aoEditar, aoExcluir, aoCopiar, aoAtualizar }) {
                 <span><Users size={14} aria-hidden="true" />{membros}</span>
             </div>
 
-            <div className={styles.botoesAcoes}>
+            <div className={styles.botoesAcoes} data-guia="grupo-acoes">
                 <Botao
                     titulo="Gerenciar membros"
                     icone={Users}

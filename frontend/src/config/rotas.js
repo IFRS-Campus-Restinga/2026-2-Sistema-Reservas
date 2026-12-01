@@ -22,8 +22,10 @@ const MinhasReservas = lazy(() => import("../pages/MinhasReservas/MinhasReservas
 const Grupos = lazy(() => import("../pages/Grupos/Grupos"));
 const Administracao = lazy(() => import("../pages/Administracao/Administracao"));
 const Notificacoes = lazy(() => import("../pages/Notificacoes/Notificacoes"));
+const ConfiguracoesNotificacao = lazy(() => import("../pages/ConfiguracoesNotificacao/ConfiguracoesNotificacao"));
 import {
   ehAdministrador,
+  podeConfigurarNotificacoes,
   podeGerenciarGrupos,
   podeReservarAlgo,
   podeReservarArea,
@@ -96,6 +98,13 @@ export const ROTAS = [
       titulo: "Notificações",
       icone: Bell,
     },
+  },
+  {
+    // Sem item no menu: abre pelo botão "Configurar" da tela de Notificações.
+    id: "notificacoes-configuracoes",
+    path: "/notificacoes/configuracoes",
+    componente: ConfiguracoesNotificacao,
+    permissao: podeConfigurarNotificacoes,
   },
   {
     id: "grupos",

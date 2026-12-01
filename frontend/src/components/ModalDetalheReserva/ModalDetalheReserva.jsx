@@ -1,3 +1,6 @@
+/**
+ * Modal de exibição dos detalhes de uma reserva.
+ */
 import { useState } from 'react';
 import { CalendarCheck, Clock, Globe, Info, MapPin, Pencil, Repeat, Trash2, UserRound, X } from 'lucide-react';
 import useFocoModal from '../../hooks/useFocoModal';
@@ -25,6 +28,7 @@ function ModalDetalheReserva({
   exigeTermo = false,
   aoAtualizarTermo,
   administrativo = false,
+  somenteLeitura = false,
   acoesAdministrativas,
   conteudoExtra,
   aoEditar,
@@ -139,6 +143,18 @@ function ModalDetalheReserva({
             <span className={styles.icone}><UserRound size={14} /></span>
             <div><span className={styles.rotulo}>Responsável</span><strong>{responsavel || 'Não informado'}</strong></div>
           </div>
+          {tipo === 'externa' && (
+            <>
+              <div className={styles.linha}>
+                <span className={styles.icone}><UserRound size={14} /></span>
+                <div><span className={styles.rotulo}>Servidor acompanhante</span><strong>{reserva.acompanhante_nome || 'Não informado'}</strong></div>
+              </div>
+              <div className={styles.linha}>
+                <span className={styles.icone}><Globe size={14} /></span>
+                <div><span className={styles.rotulo}>Visitante ou instituição</span><strong>{reserva.visitante || 'Não informado'}</strong></div>
+              </div>
+            </>
+          )}
           {detalhes.filter((detalhe) => detalhe.valor !== null && detalhe.valor !== undefined && detalhe.valor !== '').map((detalhe) => {
             const Icone = detalhe.icone || Info;
             return (
@@ -161,7 +177,7 @@ function ModalDetalheReserva({
           {!erro && <AlertBanner tipo="erro" mensagem={motivoAcoesIndisponiveis} />}
 
           {administrativo && acoesAdministrativas}
-          {!administrativo && (
+          {!administrativo && !somenteLeitura && (
             <div className={styles.acoes}>
               <Tooltip
                 texto={

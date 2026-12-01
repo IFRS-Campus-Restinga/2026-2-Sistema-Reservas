@@ -5,6 +5,7 @@ from api.models import Area
 
 class AreaSerializer(serializers.ModelSerializer):
     bloco_nome = serializers.CharField(source='bloco.nome', read_only=True)
+    setor_nome = serializers.CharField(source='setor.nome', read_only=True, allow_null=True)
     equipamentos_detalhe = serializers.SerializerMethodField()
 
     """
@@ -20,9 +21,9 @@ class AreaSerializer(serializers.ModelSerializer):
         Garante que o nome não contenha apenas espaços em branco.
         """
         nome_limpo = value.strip()
-        if len(nome_limpo) < 5:
+        if len(nome_limpo) < 1:
             raise serializers.ValidationError(
-                "O nome da área deve ter no mínimo 5 caracteres válidos."
+                "O nome da área deve ter no mínimo 1 caractere válido."
             )
         return nome_limpo
 

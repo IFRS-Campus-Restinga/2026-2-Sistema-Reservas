@@ -121,11 +121,11 @@ class EstruturaTimetableService:
                         area_obj.caracteristica = caract_limpa
                     area_obj.save()
 
-    def preparar_estrutura(self):
+    def preparar_estrutura(self, tabelas=None):
         """
         Orquestra a preparação do banco de dados (Task 2).
         """
-        tabelas = self.api_service.obter_tabelas_brutas()
+        tabelas = self.api_service.obter_tabelas_brutas() if tabelas is None else tabelas
         dados_periods = next((t["data_rows"] for t in tabelas if t["id"] == "periods"), [])
         dados_salas = next((t["data_rows"] for t in tabelas if t["id"] == "classrooms"), [])
         

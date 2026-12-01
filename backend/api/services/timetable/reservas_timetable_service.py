@@ -98,7 +98,6 @@ class ReservasTimetableService:
             cls.limpar_reservas_timetable(periodos_ids)
 
         usuario_responsavel = cls.obter_usuario_responsavel(usuario)
-        recorrencias_por_periodo = {}
         total_criadas = 0
 
         for celula in celulas:
@@ -110,22 +109,21 @@ class ReservasTimetableService:
             if not periodo or not periodo.data_inicio or not periodo.data_fim:
                 continue
 
-            if periodo.id not in recorrencias_por_periodo:
-                recorrencias_por_periodo[periodo.id] = Recorrencia.objects.create(
-                    tipo=TipoRecorrencia.SEMANAL,
-                    data_inicio=periodo.data_inicio,
-                    data_fim=periodo.data_fim,
-                    usuario=usuario_responsavel,
-                )
-
-            recorrencia = recorrencias_por_periodo[periodo.id]
-
             # Calcula apenas a data da primeira semana do semestre para este dia da semana
             dias_ate_primeiro = (weekday_alvo - periodo.data_inicio.weekday()) % 7
             data_base = periodo.data_inicio + timedelta(days=dias_ate_primeiro)
 
             if data_base > periodo.data_fim:
                 continue
+
+            semanas = (periodo.data_fim - data_base).days // 7
+            data_fim_celula = data_base + timedelta(days=semanas * 7)
+            recorrencia = Recorrencia.objects.create(
+                tipo=TipoRecorrencia.SEMANAL,
+                data_inicio=data_base,
+                data_fim=data_fim_celula if data_fim_celula > data_base else periodo.data_fim,
+                usuario=usuario_responsavel,
+            )
 
             turma_str = f" ({celula.turma})" if celula.turma else ""
             nome_base = f"{celula.disciplina}{turma_str}".strip()
@@ -178,7 +176,14 @@ class ReservasTimetableService:
             .filter(total__gt=1)
             .exists()
         )
-        if tem_duplicadas:
+        tem_recorrencia_compartilhada = (
+            ReservaArea.objects.filter(celula_timetable__isnull=False, recorrencia__isnull=False)
+            .values("recorrencia_id")
+            .annotate(total=Count("id"))
+            .filter(total__gt=1)
+            .exists()
+        )
+        if tem_duplicadas or tem_recorrencia_compartilhada:
             celulas = list(
                 CelulaTimetable.objects.select_related("area", "periodo_letivo", "horario").all()
             )
@@ -196,6 +201,7 @@ class ReservasTimetableService:
         qs = ReservaArea.objects.filter(
             status=StatusReserva.CONFIRMADA,
             celula_timetable__isnull=False,
+            celula_timetable__periodo_letivo__ativo=True,
         )
         if area is not None:
             qs = qs.filter(area=area)

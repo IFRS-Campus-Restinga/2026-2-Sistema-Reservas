@@ -25,6 +25,9 @@ import {
 } from '../../utils/recorrencia';
 import AlertBanner from '../AlertBanner/AlertBanner';
 import { mensagemDeErro } from '../../utils/erros';
+import BotaoGuia from '../Guia/BotaoGuia';
+import { useGuiaAutomatico } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 import styles from './ReservaAreaModal.module.css';
 
 // Término sugerido: uma hora depois do início, limitado ao último horário da lista
@@ -48,6 +51,9 @@ function ReservaAreaModal({
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
+  useGuiaAutomatico(GUIA.RESERVA_AREA, aberto && !reservaEdicao);
+  const acompanhantePadrao = ['servidor', 'admin'].includes(usuario?.papel) ? usuario.id : '';
   const [areaId, setAreaId] = useState('');
   const [blocoId, setBlocoId] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -61,6 +67,9 @@ function ReservaAreaModal({
   const [horarioInicio, setHorarioInicio] = useState('08:00');
   const [horarioFim, setHorarioFim] = useState('10:00');
   const [observacoes, setObservacoes] = useState('');
+  const [externa, setExterna] = useState(false);
+  const [acompanhante, setAcompanhante] = useState('');
+  const [visitante, setVisitante] = useState('');
   const [recorrente, setRecorrente] = useState(false);
   const [tipoRecorrencia, setTipoRecorrencia] = useState(TIPO_RECORRENCIA.SEMANAL);
   const [dataFimRecorrencia, setDataFimRecorrencia] = useState('');
@@ -92,12 +101,15 @@ function ReservaAreaModal({
         (horarioInicial ? horarioFimSugerido(horarioInicial) : '10:00')
     );
     setObservacoes(reservaEdicao?.descricao || '');
+    setExterna(reservaEdicao?.tipo_reserva === 'EXTERNA');
+    setAcompanhante(String(reservaEdicao?.acompanhante || acompanhantePadrao));
+    setVisitante(reservaEdicao?.visitante || '');
     setRecorrente(false);
     setTipoRecorrencia(TIPO_RECORRENCIA.SEMANAL);
     setDataFimRecorrencia('');
     setFalhaRecorrencia(null);
     setErro('');
-  }, [aberto, areaInicial, reservaEdicao, dataInicial, horarioInicial]);
+  }, [aberto, areaInicial, reservaEdicao, dataInicial, horarioInicial, acompanhantePadrao]);
 
   const disponibilidade = useDisponibilidadeReserva({
     tipo: 'AREA', recurso: areaId, mes,
@@ -151,6 +163,9 @@ function ReservaAreaModal({
     horario_fim: aula ? horarioFimAula : horarioFim,
     area: Number(areaId),
     aula,
+    tipo_reserva: externa ? 'EXTERNA' : 'INTERNA',
+    acompanhante: externa ? acompanhante || null : null,
+    visitante: externa ? visitante.trim() : '',
   };
 
   const assinaturaPedido = JSON.stringify([
@@ -222,7 +237,6 @@ function ReservaAreaModal({
         ? await atualizarReservaArea(reservaEdicao.id, dadosReserva)
         : await criarReservaArea({
             ...dadosReserva,
-            tipo_reserva: usuario?.perfil_acesso === 'convidado' ? 'EXTERNA' : 'INTERNA',
             recorrencia: montarRecorrencia(
               recorrenciaAtiva,
               tipoRecorrencia,
@@ -262,6 +276,8 @@ function ReservaAreaModal({
         className="d-flex flex-column gap-3"
         onSubmit={enviar}
       >
+        <BotaoGuia guia={GUIA.RESERVA_AREA} rotulo="Como reservar?" comTexto />
+
         <Alert variant="success" className="d-flex align-items-center gap-2 py-2 mb-0">
           <CheckCircle2 size={16} />
           A reserva será validada ao salvar.
@@ -278,7 +294,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-bloco">
           <Form.Label>Bloco</Form.Label>
           <SelectRemoto url="/api/blocos/" ativo={aberto}
             filtros={{ page_size: 100 }} mostrarBusca={false}
@@ -288,7 +304,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-area">
           <Form.Label>Área</Form.Label>
           <SelectRemoto url="/api/areas/" ativo={aberto && Boolean(blocoId)}
             filtros={{ disponiveis: true, bloco: blocoId, page_size: 100 }} mostrarBusca={false}
@@ -303,7 +319,7 @@ function ReservaAreaModal({
           />
         </Form.Group>
 
-        <Form.Group>
+        <Form.Group data-guia="area-calendario">
           <Form.Label>Escolha um dia disponível</Form.Label>
           <CalendarioReserva
             mes={mes}
@@ -334,7 +350,7 @@ function ReservaAreaModal({
 
         {aula ? (
           <>
-            <Form.Group>
+            <Form.Group data-guia="area-turno">
               <Form.Label>Turno</Form.Label>
               <div className="btn-group w-100" role="group" aria-label="Turno">
                 {Object.entries(TURNO_LABEL).map(([valorTurno, rotulo]) => (
@@ -354,7 +370,7 @@ function ReservaAreaModal({
               </div>
             </Form.Group>
 
-            <Form.Group>
+            <Form.Group data-guia="area-periodos">
               <Form.Label>Período</Form.Label>
               <div className="row row-cols-2 row-cols-sm-3 g-2">
                 {periodosDoTurno.map((periodo) => (
@@ -373,7 +389,7 @@ function ReservaAreaModal({
             </Form.Group>
           </>
         ) : (
-          <div className="row g-3">
+          <div className="row g-3" data-guia="area-horarios">
             <Form.Group className="col-6">
               <Form.Label>Início</Form.Label>
               <Form.Select
@@ -407,19 +423,54 @@ function ReservaAreaModal({
         )}
 
         {!reservaEdicao && (
-          <CamposRecorrencia
-            ativa={recorrente}
-            aoAlternar={setRecorrente}
-            tipo={tipoRecorrencia}
-            aoAlterarTipo={setTipoRecorrencia}
-            dataFim={dataFimRecorrencia}
-            aoAlterarDataFim={setDataFimRecorrencia}
-            dataInicio={data}
-            conflitos={falhaAtual?.conflitos}
-            datasConflitantes={falhaAtual?.datas}
-            aoPularConflitos={() => salvar({ pularConflitos: true })}
-            desabilitado={enviando}
-          />
+          <div data-guia="area-recorrencia">
+            <CamposRecorrencia
+              ativa={recorrente}
+              aoAlternar={setRecorrente}
+              tipo={tipoRecorrencia}
+              aoAlterarTipo={setTipoRecorrencia}
+              dataFim={dataFimRecorrencia}
+              aoAlterarDataFim={setDataFimRecorrencia}
+              dataInicio={data}
+              conflitos={falhaAtual?.conflitos}
+              datasConflitantes={falhaAtual?.datas}
+              aoPularConflitos={() => salvar({ pularConflitos: true })}
+              desabilitado={enviando}
+            />
+          </div>
+        )}
+
+        <Form.Check
+          type="checkbox"
+          id="reserva-externa"
+          className="border rounded-3 p-3"
+          checked={externa}
+          onChange={(evento) => setExterna(evento.target.checked)}
+          label={
+            <div>
+              <span className="fw-medium">Reserva para público externo</span>
+              <p className="text-muted small mb-0">
+                Para visitantes de fora da instituição, acompanhados por um servidor.
+              </p>
+            </div>
+          }
+        />
+
+        {externa && (
+          <>
+            <Form.Group>
+              <Form.Label htmlFor="acompanhante">Servidor acompanhante</Form.Label>
+              <SelectRemoto id="acompanhante" url="/api/usuarios/servidores/" ativo={aberto} required
+                ariaLabel="Servidor acompanhante" placeholderBusca="Buscar servidor..."
+                valor={acompanhante} aoAlterar={setAcompanhante} />
+            </Form.Group>
+
+            <Form.Group>
+              <Form.Label htmlFor="visitante">Visitante ou instituição</Form.Label>
+              <Form.Control id="visitante" required maxLength={150} placeholder="Ex.: Escola Estadual Restinga"
+                value={visitante} onChange={(evento) => setVisitante(evento.target.value)} />
+            </Form.Group>
+          </>
         )}
 
         <Form.Group>
@@ -441,7 +492,7 @@ function ReservaAreaModal({
 
         <AlertBanner tipo="erro" mensagem={erro} />
 
-        <div className={styles.acoes}>
+        <div className={styles.acoes} data-guia="area-acoes">
           <Botao
             titulo="Cancelar"
             estilo="secundario"

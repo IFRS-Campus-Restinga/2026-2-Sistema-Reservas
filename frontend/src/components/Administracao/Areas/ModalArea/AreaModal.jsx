@@ -8,13 +8,17 @@ import styles from './AreaModal.module.css';
 const formularioInicial = {
     nome: '',
     capacidade: 10,
+    metragem: '',
     caracteristica: '',
     disponibilidade: true,
     status: 'ATIVO',
     tipo: 'CONVENCIONAL',
     equipamentos: [], // IDs dos equipamentos cadastrados em Administração > Cadastros
     bloco: '', // ID do bloco
+    setor: undefined,
 };
+
+const SETOR_PADRAO = 'Ensino';
 
 function AreaModal({
     aberto,
@@ -29,18 +33,22 @@ function AreaModal({
     const { itens: equipamentosDisponiveis, carregando: carregandoEquipamentos } = useListaPaginada(
         '/api/equipamentos-area/', { page_size: 100 }, aberto,
     );
+    const { itens: setores } = useListaPaginada('/api/setores/', { page_size: 100 }, aberto && !area);
+    const setorSelecionado = formulario.setor ?? setores.find((setor) => setor.nome === SETOR_PADRAO)?.id ?? '';
 
     useEffect(() => {
         if (area) {
             setFormulario({
                 nome: area.nome || '',
                 capacidade: area.capacidade || 10,
+                metragem: area.metragem ?? '',
                 caracteristica: area.caracteristica || '',
                 disponibilidade: area.disponibilidade !== undefined ? area.disponibilidade : true,
                 status: area.status || 'ATIVO',
                 tipo: area.tipo || 'CONVENCIONAL',
                 equipamentos: area.equipamentos || [],
                 bloco: typeof area.bloco === 'object' ? area.bloco?.id || '' : area.bloco || '',
+                setor: area.setor ?? '',
             });
         } else {
             setFormulario(formularioInicial);
@@ -94,7 +102,9 @@ function AreaModal({
             await aoSalvar({
                 ...formulario,
                 capacidade: Number(formulario.capacidade),
-                bloco: Number(formulario.bloco)
+                metragem: formulario.metragem === '' ? null : Number(formulario.metragem),
+                bloco: Number(formulario.bloco),
+                setor: formulario.setor === undefined ? undefined : Number(formulario.setor) || null,
             });
         } catch (erro) {
             const errosApi = erro.response?.data;
@@ -164,7 +174,7 @@ function AreaModal({
                             value={formulario.nome}
                             onChange={alterarCampo}
                             placeholder="Ex.: Sala 101"
-                            minLength={3}
+                            minLength={1}
                             maxLength={100}
                             pattern={'.*\\S.*'}
                             aria-invalid={Boolean(erros.nome)}
@@ -247,20 +257,51 @@ function AreaModal({
                     </div>
 
                     <div className={styles.campo}>
-                        <div className={styles.checkboxItem} style={{ marginTop: '24px' }}>
-                            <input
-                                id="disponibilidade"
-                                name="disponibilidade"
-                                type="checkbox"
-                                checked={formulario.disponibilidade}
-                                onChange={alterarCampo}
-                            />
-                            <label htmlFor="disponibilidade">
-                                Disponível para Reserva
-                            </label>
-                        </div>
-                        {mensagemErro('disponibilidade')}
+                        <label htmlFor="metragem">
+                            Metragem (m²)
+                        </label>
+                        <input
+                            id="metragem"
+                            name="metragem"
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            step="0.01"
+                            value={formulario.metragem}
+                            onChange={alterarCampo}
+                            onKeyDown={(evento) => {
+                                if (['e', 'E', '+', '-'].includes(evento.key)) evento.preventDefault();
+                            }}
+                        />
+                        {mensagemErro('metragem')}
                     </div>
+                </div>
+
+                <div className={styles.campo}>
+                    <div className={styles.checkboxItem}>
+                        <input
+                            id="disponibilidade"
+                            name="disponibilidade"
+                            type="checkbox"
+                            checked={formulario.disponibilidade}
+                            onChange={alterarCampo}
+                        />
+                        <label htmlFor="disponibilidade">
+                            Disponível para Reserva
+                        </label>
+                    </div>
+                    {mensagemErro('disponibilidade')}
+                </div>
+
+                <div className={styles.campo}>
+                    <label htmlFor="setor">
+                        Setor responsável
+                    </label>
+                    <SelectRemoto id="setor" url="/api/setores/" ativo={aberto}
+                        filtros={{ page_size: 100 }} mostrarBusca={false}
+                        ariaLabel="Setor responsável" rotuloTodos="Sem setor" valor={setorSelecionado}
+                        aoAlterar={(valor) => alterarCampo({ target: { name: 'setor', value: valor } })} />
+                    {mensagemErro('setor')}
                 </div>
 
                 <div className={styles.campo}>

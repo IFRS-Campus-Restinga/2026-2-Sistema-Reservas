@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useUsuario } from "../../hooks/useUsuario";
-import { ArrowLeft, CheckCircle, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle, Ruler, Users } from "lucide-react";
 import { buscarAgendaArea, buscarArea, buscarBloco } from "../../services";
 import ReservaAreaModal from "../../components/ReservaArea/ReservaAreaModal";
 import { ICONE_AREA_PADRAO, TIPO_AREA_ICONE, TIPO_AREA_LABEL } from "../../utils/tipoArea";
@@ -86,9 +86,16 @@ function AreaDetalhe() {
                 </span>
               </div>
               <h2 className="fw-bold mb-2">{area.nome}</h2>
-              <span className="d-inline-flex align-items-center gap-1 small">
-                <Users size={14} /> {area.capacidade} pax
-              </span>
+              <div className="d-flex flex-column gap-1 small">
+                <span className="d-inline-flex align-items-center gap-1">
+                  <Users size={14} /> {area.capacidade} pax
+                </span>
+                {area.metragem != null && (
+                  <span className="d-inline-flex align-items-center gap-1">
+                    <Ruler size={14} /> {Number(area.metragem).toLocaleString("pt-BR")} m²
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>

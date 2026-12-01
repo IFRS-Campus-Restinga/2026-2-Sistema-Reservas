@@ -17,12 +17,19 @@ SITUACOES = {
     AGUARDANDO_ENVIO_TERMO,
     TERMO_EM_ANALISE,
     AGUARDANDO_ENVIO_TERMO_RETIRADA,
+    StatusReserva.AGUARDANDO_CHEFIA,
     StatusReserva.CONFIRMADA,
     StatusReserva.AGUARDANDO_TERMO_DEVOLUCAO,
     StatusReserva.CONCLUIDA,
     StatusReserva.CANCELADA,
     StatusReserva.REJEITADA,
 }
+
+STATUS_FINAIS = (
+    StatusReserva.CANCELADA,
+    StatusReserva.REJEITADA,
+    StatusReserva.CONCLUIDA,
+)
 
 
 def _tem_termo_pendente(reserva):
@@ -33,6 +40,8 @@ def _tem_termo_pendente(reserva):
 
 
 def situacao_reserva(reserva):
+    if reserva.status in STATUS_FINAIS:
+        return reserva.status
     if _tem_termo_pendente(reserva):
         return TERMO_EM_ANALISE
     if getattr(reserva, 'reservarecursogeral', None) is not None and reserva.status == StatusReserva.AGUARDANDO_TERMO:
@@ -65,7 +74,10 @@ def filtro_situacao(valor):
             & ~Q(termos__atual=True, termos__status=StatusTermo.PENDENTE)
         )
     if valor == TERMO_EM_ANALISE:
-        return Q(termos__atual=True, termos__status=StatusTermo.PENDENTE)
+        return (
+            Q(termos__atual=True, termos__status=StatusTermo.PENDENTE)
+            & ~Q(status__in=STATUS_FINAIS)
+        )
     if valor == AGUARDANDO_ENVIO_TERMO_RETIRADA:
         limite = timezone.localtime() + timedelta(hours=1)
         iniciou_ou_inicia_em_uma_hora = (

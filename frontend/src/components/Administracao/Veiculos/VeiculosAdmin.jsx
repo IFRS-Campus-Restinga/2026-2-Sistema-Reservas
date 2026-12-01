@@ -101,6 +101,11 @@ function VeiculosAdministracao() {
                 `${veiculo.capacidade} lugares`,
         },
         {
+            chave: 'setor',
+            titulo: 'Setor',
+            renderizar: (veiculo) => veiculo.setor_nome ?? 'Sem setor',
+        },
+        {
             chave: 'status',
             titulo: 'Status',
             renderizar: (veiculo) => (

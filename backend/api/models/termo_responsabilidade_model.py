@@ -17,6 +17,7 @@ def caminho_documento(instance, filename):
 
 
 class TermoResponsabilidade(BaseModel):
+    documento_gerado = models.ForeignKey('DocumentoVeiculo', null=True, blank=True, on_delete=models.PROTECT)
     reserva = models.ForeignKey('Reserva', on_delete=models.PROTECT, related_name='termos')
     arquivo_original = models.FileField(upload_to=caminho_documento, max_length=255)
     arquivo_assinado = models.FileField(upload_to=caminho_documento, max_length=255)

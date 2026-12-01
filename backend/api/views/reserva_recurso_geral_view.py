@@ -1,3 +1,5 @@
+"""Views de listagem, criação, disponibilidade, edição e cancelamento de reservas de recursos gerais."""
+
 from .view_helpers import listar
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -8,13 +10,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from api.enumerations.status_reserva import StatusReserva
-from api.enumerations.tipo_recurso_reservavel import TipoRecursoReservavel
 from api.models.recurso_geral_model import RecursoGeral
 from api.models.reserva_recurso_geral_model import ReservaRecursoGeral
 from api.permissions.regras_comuns import UsuarioAutenticado, usuario_e_admin
 from api.permissions.reserva_permissions import (
     PodeGerenciarReserva,
-    validar_autorizacao_gerenciamento_grupo,
+    validar_autorizacao_cancelamento,
 )
 from api.serializers.reserva_recurso_geral_serializer import ReservaRecursoGeralSerializer
 from api.validators.reserva_recurso_geral_validator import STATUS_RESERVAS_ATIVAS, validar_autorizacao, validar_disponibilidade, quantidade_disponivel
@@ -156,14 +157,12 @@ class ReservaRecursoGeralDetailView(BuscarObjetoComPermissaoMixin, APIView):
                         "status": "Esta reserva já foi finalizada."
                     })
 
-                if (
-                    novo_status == StatusReserva.CANCELADA
-                    and reserva.status not in STATUS_ALTERAVEIS
-                    and not administrador
-                ):
-                    raise ValidationError({
-                        "status": "Esta reserva não pode mais ser cancelada."
-                    })
+                if novo_status == StatusReserva.CANCELADA:
+                    if reserva.status not in STATUS_ALTERAVEIS and not administrador:
+                        raise ValidationError({
+                            "status": "Esta reserva não pode mais ser cancelada."
+                        })
+                    validar_autorizacao_cancelamento(request.user, reserva)
 
                 reserva.status = novo_status
                 if novo_status == StatusReserva.CANCELADA:
@@ -216,14 +215,6 @@ class ReservaRecursoGeralDetailView(BuscarObjetoComPermissaoMixin, APIView):
 
             dados["recurso_geral"] = recurso
             validar_autorizacao(reserva.usuario, dados)
-            validar_autorizacao_gerenciamento_grupo(
-                request.user,
-                reserva.usuario,
-                TipoRecursoReservavel.RECURSO_GERAL,
-                recurso.tipo_recurso_id,
-                dados["data"],
-                dados.get("data_devolucao_prevista") or dados["data"],
-            )
             validar_disponibilidade(dados, excluir_reserva=reserva.pk)
 
             serializer.validated_data["recurso_geral"] = recurso

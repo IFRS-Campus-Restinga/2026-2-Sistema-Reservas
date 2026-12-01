@@ -15,18 +15,6 @@
   max-width: 100%;
 }
 
-.contador {
-  flex-shrink: 0;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background-color: var(--cor-marca-clara);
-  color: var(--cor-marca);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
 .dadoPrincipal {
   display: flex;
   flex-direction: column;
@@ -177,6 +165,7 @@
 }
 
 .status[data-status='PENDENTE'],
+.status[data-status='AGUARDANDO_CHEFIA'],
 .status[data-status='AGUARDANDO_TERMO'],
 .status[data-status='AGUARDANDO_TERMO_DEVOLUCAO'] {
   background: #fef3c7;

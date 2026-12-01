@@ -1,8 +1,11 @@
+/**
+ * Página de listagem e gerenciamento das reservas do próprio usuário.
+ */
 import { TIPO_RECORRENCIA_LABEL } from '../../utils/recorrencia';
 import useListaPaginada from '../../hooks/useListaPaginada';
 import Paginacao from '../../components/Administracao/Paginacao/Paginacao';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useUsuario } from '../../hooks/useUsuario';
 import { CalendarCheck, ClipboardList, Info, Package, Repeat, UserRound } from 'lucide-react';
@@ -29,11 +32,13 @@ import { statusReservaApresentado, SITUACAO_RESERVA_LABEL } from '../../utils/re
 import { ehAdministrador, podeReservarModalidade } from '../../utils/permissoes';
 import styles from './MinhasReservas.module.css';
 import SkeletonListaItens from '../../components/Skeleton/SkeletonListaItens';
+import { useGuiaAutomatico, useGuiaDaTela } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 
 const STATUS_ALTERAVEIS = {
   recurso_geral: ['PENDENTE', 'CONFIRMADA', 'AGUARDANDO_TERMO'],
   area: ['PENDENTE', 'CONFIRMADA'],
-  veiculo: ['PENDENTE', 'CONFIRMADA'],
+  veiculo: ['AGUARDANDO_CHEFIA', 'PENDENTE', 'AGUARDANDO_TERMO', 'CONFIRMADA'],
 };
 
 const MODALIDADES = {
@@ -80,7 +85,7 @@ function MinhasReservas() {
   const [aviso, setAviso] = useState(
     location.state?.criada
       ? location.state?.tipo === 'veiculo'
-        ? 'Solicitação enviada! aguardando aprovação do administrador.'
+        ? 'Reserva registrada. Baixe a solicitação, obtenha a assinatura da chefia e envie o PDF para análise da Infraestrutura.'
         : 'Reserva enviada! Acompanhe sua reserva abaixo.'
       : ''
   );
@@ -94,6 +99,24 @@ function MinhasReservas() {
     data_fim: periodo.fim,
     agrupar_recorrencias: true,
   });
+  // Espera a lista carregar a primeira vez para o passo "Suas reservas" apontar para a primeira reserva.
+  // Depois não volta para false, senão trocar um filtro no meio do guia fecharia o guia.
+  const [listaCarregada, setListaCarregada] = useState(false);
+  if (!carregando && !listaCarregada) setListaCarregada(true);
+  useGuiaDaTela(GUIA.MINHAS_RESERVAS);
+  useGuiaAutomatico(GUIA.MINHAS_RESERVAS, listaCarregada);
+  useEffect(() => {
+    // Troca o cartão principal da série pelo próximo após o retorno previsto,
+    // mesmo que a ocorrência anterior continue com documentos pendentes.
+    const agora = Date.now();
+    const limites = reservas.filter(item => item.modalidade === 'veiculo' && item.recorrencia)
+      .map(item => new Date(item.fim_previsto).getTime())
+      .filter(instante => instante > agora);
+    if (!limites.length) return;
+    const timer = setTimeout(recarregar, Math.min(Math.min(...limites) - agora + 1000, 2147483647));
+    return () => clearTimeout(timer);
+  }, [reservas, recarregar]);
+
   const filtrando = Boolean(busca.trim()) || filtroTipo !== 'todos' || filtroStatus !== 'todos'
     || Boolean(periodo.inicio) || Boolean(periodo.fim);
   const recursos = reservas.map((item) => item.recurso_detalhe).filter(Boolean);
@@ -219,6 +242,12 @@ function MinhasReservas() {
     return podeAlterar(reserva) && podeEditarPorPermissao(reserva);
   }
 
+  function podeCancelar(reserva) {
+    if (!podeAlterar(reserva)) return false;
+    if (reserva?.modalidade !== 'veiculo') return podeEditarPorPermissao(reserva);
+    return true;
+  }
+
   function motivoIndisponivel(reserva) {
     if (!reserva) return '';
     const statusAberto = (STATUS_ALTERAVEIS[reserva.modalidade] || []).includes(reserva.status);
@@ -227,9 +256,13 @@ function MinhasReservas() {
       if (!ehAdministrador(usuario) && !podeAlterar(reserva)) {
         return 'O prazo para editar ou cancelar encerrou uma hora antes da retirada.';
       }
+      if (!podeEditarPorPermissao(reserva)) {
+        return 'Você não possui mais autorização vigente para editar esta reserva.';
+      }
+      return '';
     }
     if (statusAberto && !podeEditarPorPermissao(reserva)) {
-      return 'Você não possui mais autorização vigente para editar esta reserva.';
+      return 'Você não possui mais autorização vigente para editar ou cancelar esta reserva.';
     }
     return '';
   }
@@ -320,7 +353,7 @@ function MinhasReservas() {
   }
 
   function podeGerenciarRecorrencia(reserva) {
-    return Boolean(reserva?.recorrencia && !reserva.celula_timetable && podeAlterar(reserva));
+    return Boolean(reserva?.recorrencia && !reserva.celula_timetable && podeEditar(reserva));
   }
 
   async function abrirRecorrencia(reserva) {
@@ -437,7 +470,7 @@ function MinhasReservas() {
       <AlertBanner mensagem={aviso} aoFechar={() => setAviso('')} />
       <AlertBanner tipo="erro" mensagem={erro} />
 
-      <section className={styles.lista} aria-label="Minhas reservas">
+      <section className={styles.lista} aria-label="Minhas reservas" data-guia="minhas-reservas-lista">
         {carregando && <SkeletonListaItens variante="reserva" quantidade={6} rotulo="Carregando reservas..." />}
 
         {!carregando && ordenadas.length === 0 && (
@@ -535,13 +568,14 @@ function MinhasReservas() {
           aoAtualizarTermo={atualizarSituacaoTermo}
           conteudoExtra={selecionada.modalidade === 'veiculo' ? (
             <>
-              <TermoReserva reservaId={selecionada.id} modalidade="veiculo" tipoDocumento="retirada" ocultarIndisponivel aoAtualizar={atualizarSituacaoTermo}/>
-              <TermoReserva reservaId={selecionada.id} modalidade="veiculo" tipoDocumento="devolucao" ocultarIndisponivel aoAtualizar={atualizarSituacaoTermo}/>
+              {selecionada.fluxo_chefia && <TermoReserva statusReserva={selecionada.status} reservaId={selecionada.id} tipoDocumento="chefia" aoAtualizar={atualizarSituacaoTermo} />}
+              <TermoReserva statusReserva={selecionada.status} reservaId={selecionada.id} modalidade="veiculo" tipoDocumento="retirada" ocultarIndisponivel aoAtualizar={atualizarSituacaoTermo}/>
+              <TermoReserva statusReserva={selecionada.status} reservaId={selecionada.id} modalidade="veiculo" tipoDocumento="devolucao" ocultarIndisponivel aoAtualizar={atualizarSituacaoTermo}/>
             </>
           ) : null}
           detalhes={detalhesDaReserva(selecionada)}
           aoEditar={podeEditar(selecionada) ? () => abrirEdicao(selecionada) : undefined}
-          aoCancelar={podeAlterar(selecionada) ? cancelarSelecionada : undefined}
+          aoCancelar={podeCancelar(selecionada) ? cancelarSelecionada : undefined}
           aoGerenciarRecorrencia={
             podeGerenciarRecorrencia(selecionada)
               ? () => abrirRecorrencia(selecionada)

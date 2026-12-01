@@ -118,9 +118,10 @@ function detalheSecundario(reserva) {
   const item = reserva.item || {};
 
   if (reserva.modalidade === 'area') {
-    return item.bloco
-      ? `Bloco ${item.bloco}`
-      : '—';
+    if (!item.bloco) return '—';
+    return /^bloco\b/i.test(String(item.bloco).trim())
+      ? item.bloco
+      : `Bloco ${item.bloco}`;
   }
 
   if (reserva.modalidade === 'veiculo') {
@@ -138,6 +139,13 @@ function ehSerie(reserva) {
     !reserva.ehOcorrenciaIndividual &&
     reserva.ocorrencias?.length
   );
+}
+
+
+function chaveSerie(reserva) {
+  return reserva?.detalhes?.celula_timetable
+    ? `timetable-${reserva.detalhes.celula_timetable}`
+    : reserva?.recorrencia?.id;
 }
 
 
@@ -191,6 +199,8 @@ function dadosParaEdicao(reserva) {
     horario_inicio: reserva.horario_inicio,
     horario_fim: reserva.horario_fim,
     tipo_reserva: reserva.tipo_reserva,
+    acompanhante: reserva.acompanhante,
+    visitante: reserva.visitante,
   };
 
   if (reserva.modalidade === 'area') {
@@ -240,7 +250,6 @@ function ReservasAdmin() {
 
   const [pagina, setPagina] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totalReservas, setTotalReservas] = useState(0);
 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -319,7 +328,6 @@ function ReservasAdmin() {
 
       setReservas(resultado.results || []);
       setTotal(resultado.count || 0);
-      setTotalReservas(resultado.total_reservas ?? resultado.count ?? 0);
     } catch (falha) {
       if (falha.name === 'AbortError') {
         return;
@@ -418,14 +426,14 @@ function ReservasAdmin() {
 
 
   function renderizarOcorrencias(reserva) {
-    if (!ehSerie(reserva) || !seriesExpandidas[reserva.recorrencia.id]) {
+    if (!ehSerie(reserva) || !seriesExpandidas[chaveSerie(reserva)]) {
       return null;
     }
 
     return (
       <ul className={styles.ocorrencias}>
         {reserva.ocorrencias.map((ocorrencia) => (
-          <li key={ocorrencia.id}>
+          <li key={`${ocorrencia.id}-${ocorrencia.data}`}>
             <button
               type="button"
               className={styles.ocorrencia}
@@ -546,7 +554,7 @@ function ReservasAdmin() {
         }
 
         const expandida = Boolean(
-          seriesExpandidas[reserva.recorrencia.id]
+          seriesExpandidas[chaveSerie(reserva)]
         );
 
         return (
@@ -557,7 +565,7 @@ function ReservasAdmin() {
               aria-expanded={expandida}
               aria-label={`${expandida ? 'Recolher' : 'Expandir'} reservas da série ${reserva.nome}`}
               onClick={() =>
-                alternarSerie(reserva.recorrencia.id)
+                alternarSerie(chaveSerie(reserva))
               }
             >
               {expandida
@@ -756,11 +764,6 @@ function ReservasAdmin() {
       <BarraFiltros
         acoes={(
           <div className={styles.acoesRelatorio}>
-            {!carregando && !erro && (
-              <span className={styles.contador} role="status">
-                {totalReservas} {totalReservas === 1 ? 'reserva' : 'reservas'}
-              </span>
-            )}
             <RelatorioUso />
           </div>
         )}

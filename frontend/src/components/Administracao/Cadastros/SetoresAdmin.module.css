@@ -1,0 +1,39 @@
+.total {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--cor-marca-clara);
+  color: var(--cor-marca);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.total:hover {
+  background-color: #d3ecdf;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.lista strong {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.lista span {
+  color: #6b7280;
+}

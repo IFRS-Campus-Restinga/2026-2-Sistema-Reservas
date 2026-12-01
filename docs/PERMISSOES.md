@@ -12,6 +12,8 @@
 
 Um grupo é "vigente" quando está dentro da validade dele e da validade do membro.
 
+Servidor, aluno e convidado vêm do perfil de acesso do HUB. O admin **não** vem do HUB: é quem tem o e-mail cadastrado em Administradores autorizados, preenchido pelo comando `python manage.py inicializar_admins` a partir de `backend/scripts/administradores.json`. O papel é recalculado sempre que o usuário é sincronizado com o HUB (no login e na renovação da sessão).
+
 Todas as regras ficam em `backend/api/permissions/`.
 
 ## Backend
@@ -53,7 +55,7 @@ Permissões que já existem:
 | `PodeCriarGrupo` | Leitura: qualquer usuário logado. Criar: admin e servidor, conforme o tipo do grupo |
 | `PodeGerenciarGrupo` | O criador do grupo ou admin |
 | `PodeGerenciarMembrosGrupo` | O criador do grupo ou admin |
-| `PodeGerenciarReserva` | O responsável pela reserva, o criador do grupo autorizador (para reservas de alunos) ou admin |
+| `PodeGerenciarReserva` | O responsável pela reserva ou admin |
 | `LeituraPublica` | Leitura: qualquer pessoa, **mesmo sem login**. Escrita: ninguém. Use só combinada com outra regra (veja abaixo) |
 
 #### Endpoints públicos (sem login)
@@ -134,7 +136,7 @@ if not pode_reservar(request.user, TipoRecursoReservavel.RECURSO_GERAL, recurso.
 - **Ao editar**, confira a autorização do **dono da reserva** (`reserva.usuario`), não de quem está editando. Um admin pode editar a reserva de um aluno, mas o que importa é se o aluno pode reservar aquilo.
 - Exemplo pronto: `validar_autorizacao` em `api/validators/reserva_recurso_geral_validator.py`.
 
-Quando a reserva depende de grupo, `pode_reservar` exige cobertura contínua de grupo/vínculo em todos os dias do período, incluindo retirada e devolução. Grupos consecutivos ou sobrepostos podem se complementar, mas nenhum dia pode ficar sem autorização. Só contam grupos compatíveis com o papel do usuário e a categoria reservada; para recursos gerais, também deve coincidir o `tipo_recurso_id`. A cobertura termina na primeira expiração entre grupo e vínculo do membro. Grupos e membros excluídos não autorizam reservas.
+Quando a reserva depende de grupo, `pode_reservar` exige cobertura contínua de grupo/vínculo em todos os dias do período, incluindo retirada e devolução. Grupos consecutivos ou sobrepostos podem se complementar, mas nenhum dia pode ficar sem autorização. Só contam grupos compatíveis com o papel do usuário e a categoria reservada; para recursos gerais, também deve coincidir o `tipo_recurso_id`. A cobertura termina na primeira expiração entre grupo e vínculo do membro. Grupos e membros excluídos não autorizam reservas. Alunos que já tiveram reservas, mas não possuem mais grupo vigente para a modalidade/tipo de recurso, continuam visualizando o histórico em Minhas Reservas, porém não podem editar nem cancelar reservas ou recorrências (`validar_autorizacao_cancelamento` em `reserva_permissions.py`).
 
 Para veículos, somente administradores e servidores autorizados podem reservar; alunos não recebem essa autorização, inclusive por configurações antigas. Na edição, revalide o dono. No cancelamento, use `validar_cancelamento` de `services/reserva_veiculo_service.py`, que não exige autorização de grupo vigente. Veja [as regras de veículos](RESERVAS_VEICULOS.md).
 

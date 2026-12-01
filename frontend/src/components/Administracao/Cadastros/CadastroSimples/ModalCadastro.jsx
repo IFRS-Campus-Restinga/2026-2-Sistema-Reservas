@@ -71,7 +71,7 @@ function ModalCadastro({ titulo, campos, item, aoFechar, aoSalvar }) {
             return (
                 <SelectRemoto id={id} url={campo.url} filtros={{ page_size: 100 }} mostrarBusca={false}
                     required={campo.obrigatorio} ariaLabel={campo.rotulo} valor={formulario[campo.nome] ?? ''}
-                    rotuloTodos={campo.obrigatorio ? 'Selecione' : 'Nenhuma'}
+                    rotuloTodos={campo.obrigatorio ? 'Selecione' : campo.rotuloVazio ?? 'Nenhuma'}
                     aoAlterar={(valor) => alterar(campo.nome, valor)} />
             );
         }

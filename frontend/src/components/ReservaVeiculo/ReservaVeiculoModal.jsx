@@ -1,12 +1,16 @@
+import { cpfValido, formatarCPF } from '../../utils/cpf';
 import SelectRemoto from '../SelectRemoto/SelectRemoto';
 import useListaPaginada from '../../hooks/useListaPaginada';
 import useDisponibilidadeReserva, { intervaloDisponivel } from '../../hooks/useDisponibilidadeReserva';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock3 } from 'lucide-react';
+import { CheckCircle2, Clock3, Info } from 'lucide-react';
 
 import Modal from '../Administracao/Modal/Modal';
 import Botao from '../Botao/Botao';
+import BotaoGuia from '../Guia/BotaoGuia';
+import { useGuiaAutomatico } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 import CalendarioReserva from '../CalendarioReserva/CalendarioReserva';
 import CamposRecorrencia from '../CamposRecorrencia/CamposRecorrencia';
 import { atualizarReservaVeiculo, consultarDisponibilidadeVeiculo, criarReservaVeiculo } from '../../services/reservasVeiculos';
@@ -56,11 +60,15 @@ function opcoesHorario(data, valorAtual = '') {
 function ReservaVeiculoModal({
   aberto,
   veiculoInicial,
+  dataInicial,
+  horarioInicial,
   reservaEdicao,
   aoFechar,
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
+  useGuiaAutomatico(GUIA.RESERVA_VEICULO, aberto && !reservaEdicao);
   const [veiculoId, setVeiculoId] = useState('');
   const consultaVeiculo = useListaPaginada('/api/veiculos/', { id: veiculoId }, aberto && Boolean(veiculoId));
   const [titulo, setTitulo] = useState('');
@@ -73,6 +81,7 @@ function ReservaVeiculoModal({
   const [horarioFim, setHorarioFim] = useState('');
   const [destino, setDestino] = useState('');
   const [finalidade, setFinalidade] = useState('');
+  const [passageiros, setPassageiros] = useState([]);
   const [ocupantes, setOcupantes] = useState(1);
   const [recorrente, setRecorrente] = useState(false);
   const [tipoRecorrencia, setTipoRecorrencia] = useState(TIPO_RECORRENCIA.SEMANAL);
@@ -87,8 +96,8 @@ function ReservaVeiculoModal({
   useEffect(() => {
     if (!aberto) return;
 
-    const saida = reservaEdicao?.data || '';
-    const retorno = reservaEdicao?.data_devolucao_prevista || '';
+    const saida = reservaEdicao ? reservaEdicao.data || '' : dataInicial || '';
+    const retorno = reservaEdicao ? reservaEdicao.data_devolucao_prevista || '' : dataInicial || '';
     setVeiculoId(String(reservaEdicao?.veiculo || veiculoInicial?.id || ''));
     setTitulo(reservaEdicao?.nome || '');
     setDescricao(reservaEdicao?.descricao || '');
@@ -96,10 +105,16 @@ function ReservaVeiculoModal({
     setDataRetorno(retorno);
     setSelecionandoRetorno(false);
     setMesSaida(saida ? new Date(`${saida}T12:00:00`) : new Date());
-    setHorarioInicio(reservaEdicao?.horario_inicio?.slice(0, 5) || '');
+    setHorarioInicio(
+      reservaEdicao ? reservaEdicao.horario_inicio?.slice(0, 5) || '' : horarioInicial || ''
+    );
     setHorarioFim(reservaEdicao?.horario_fim?.slice(0, 5) || '');
     setDestino(reservaEdicao?.destino || '');
     setFinalidade(reservaEdicao?.finalidade || '');
+    setPassageiros((reservaEdicao?.passageiros || '').split('\n').filter(Boolean).map(linha => {
+      const [nome, cpf = ''] = linha.split(' | CPF: ');
+      return { nome, cpf: formatarCPF(cpf) };
+    }));
     setOcupantes(reservaEdicao?.quantidade_passageiros || 1);
     setRecorrente(false);
     setTipoRecorrencia(TIPO_RECORRENCIA.SEMANAL);
@@ -107,13 +122,14 @@ function ReservaVeiculoModal({
     setFalhaRecorrencia(null);
     setDisponivel(null);
     setErro('');
-  }, [aberto, veiculoInicial, reservaEdicao]);
+  }, [aberto, veiculoInicial, dataInicial, horarioInicial, reservaEdicao]);
 
   const veiculo = consultaVeiculo.itens[0] || veiculoInicial;
   const disponibilidade = useDisponibilidadeReserva({
     tipo: 'VEICULO', recurso: veiculoId, mes: mesSaida,
     excluirReserva: reservaEdicao?.id,
   }, aberto && Boolean(veiculoId));
+  const limitePassageiros = Math.max(0, Math.min(Number(ocupantes) || 0, veiculo?.capacidade || 0));
   const intervaloCompleto = Boolean(
     veiculoId && data && dataRetorno && horarioInicio && horarioFim &&
     new Date(`${dataRetorno}T${horarioFim}:00`) > new Date(`${data}T${horarioInicio}:00`)
@@ -229,8 +245,19 @@ function ReservaVeiculoModal({
       setErro('Selecione um veículo.');
       return;
     }
-    if (ocupantes < 1 || ocupantes > veiculo.capacidade) {
+    if (!Number.isInteger(ocupantes) || ocupantes < 1 || ocupantes > veiculo.capacidade) {
       setErro(`Informe de 1 a ${veiculo.capacidade} ocupantes, incluindo o motorista.`);
+      return;
+    }
+
+    const cpfInvalido = passageiros.findIndex(p => p.cpf.trim() && !cpfValido(p.cpf));
+    if (cpfInvalido !== -1) {
+      setErro(`CPF inválido do passageiro ${cpfInvalido + 1}. Confira os 11 dígitos.`);
+      return;
+    }
+
+    if (passageiros.length > limitePassageiros) {
+      setErro('A lista de passageiros excede a quantidade de ocupantes informada. Remova os excedentes ou ajuste a quantidade.');
       return;
     }
 
@@ -261,6 +288,7 @@ function ReservaVeiculoModal({
         horario_fim: horarioFim,
         destino: destino.trim(),
         finalidade: finalidade.trim(),
+        passageiros: passageiros.filter(p => p.nome.trim() || p.cpf.trim()).map(p => p.cpf.trim() ? `${p.nome.trim()} | CPF: ${p.cpf.trim()}` : p.nome.trim()).join('\n'),
         quantidade_passageiros: Number(ocupantes),
       };
       const resultado = reservaEdicao
@@ -303,6 +331,8 @@ function ReservaVeiculoModal({
       aoFechar={enviando ? undefined : aoFechar}
     >
       <form className={styles.formulario} onSubmit={enviar}>
+        <BotaoGuia guia={GUIA.RESERVA_VEICULO} rotulo="Como reservar?" comTexto />
+
         <div className={styles.aviso}>
           <CheckCircle2 size={16} />
           A disponibilidade será confirmada ao salvar.
@@ -314,7 +344,7 @@ function ReservaVeiculoModal({
             onChange={(evento) => setTitulo(evento.target.value)} />
         </label>
 
-        <label>
+        <label data-guia="vei-veiculo">
           Veículo
           <SelectRemoto url="/api/veiculos/" ativo={aberto}
             filtros={{ status: 'ATIVO', page_size: 100 }} mostrarBusca={false}
@@ -322,7 +352,7 @@ function ReservaVeiculoModal({
             aoAlterar={(valor) => { setVeiculoId(valor); setData(''); setDataRetorno(''); setHorarioInicio(''); setHorarioFim(''); setDisponivel(null); }} />
         </label>
 
-        <div className={styles.campo}>
+        <div className={styles.campo} data-guia="vei-periodo">
           <span>Período da reserva</span>
           <CalendarioReserva
             mes={mesSaida}
@@ -344,7 +374,7 @@ function ReservaVeiculoModal({
           </small>
         </div>
 
-        <div className={styles.horarios}>
+        <div className={styles.horarios} data-guia="vei-horarios">
           <label>
             Horário de retirada
             <select required value={horarioInicio} onChange={(evento) => {
@@ -381,7 +411,7 @@ function ReservaVeiculoModal({
         )}
 
         {!reservaEdicao && (
-          <div className={styles.recorrencia}>
+          <div className={styles.recorrencia} data-guia="vei-recorrencia">
             <CamposRecorrencia
               ativa={recorrente}
               aoAlternar={setRecorrente}
@@ -404,18 +434,43 @@ function ReservaVeiculoModal({
           <input required maxLength={50} value={destino}
             onChange={(evento) => setDestino(evento.target.value)} />
         </label>
+        <div className={styles.aviso} role="note">
+          <Info size={20} style={{ flexShrink: 0 }} aria-hidden="true" />
+          <span>Após reservar, baixe a solicitação preenchida em Minhas Reservas e obtenha a assinatura da chefia. A Infraestrutura analisará o PDF enviado.</span>
+        </div>
+        <label data-guia="vei-ocupantes">
+          Ocupantes, incluindo motorista
+          <input required type="number" min={1} max={veiculo?.capacidade || 1}
+            value={ocupantes} onChange={(evento) => setOcupantes(Number(evento.target.value))} />
+          <small>Capacidade do veículo: {veiculo?.capacidade || 0} pessoas.</small>
+        </label>
+        <fieldset className={styles.passageiros} disabled={enviando}>
+          <legend>Passageiros</legend>
+          <small>{passageiros.length} de {limitePassageiros} ocupantes listados. Inclua o motorista nesta lista.</small>
+          {passageiros.length > limitePassageiros && <AlertBanner tipo="erro" mensagem="Remova os passageiros excedentes ou aumente a quantidade de ocupantes." />}
+          {passageiros.map((passageiro, indice) => (
+            <div key={indice} className={styles.passageiro}>
+              <label>Nome do passageiro {indice + 1}
+                <input maxLength={150} value={passageiro.nome} onChange={evento => setPassageiros(lista => lista.map((p, i) => i === indice ? { ...p, nome: evento.target.value } : p))} />
+              </label>
+              <label>CPF
+                <input inputMode="numeric" maxLength={14} placeholder="000.000.000-00" value={passageiro.cpf}
+                  onBlur={evento => evento.target.setCustomValidity(passageiro.cpf.trim() && !cpfValido(passageiro.cpf) ? 'Informe um CPF válido com 11 dígitos.' : '')}
+                  onInput={evento => evento.target.setCustomValidity('')} onChange={evento => setPassageiros(lista => lista.map((p, i) => i === indice ? { ...p, cpf: formatarCPF(evento.target.value) } : p))} />
+                {passageiro.cpf && !cpfValido(passageiro.cpf) && <small role="status" className={styles.erroCpf}>CPF inválido ou incompleto. Confira os 11 dígitos.</small>}
+              </label>
+              <Botao titulo="Remover" estilo="secundario" aoClicar={() => setPassageiros(lista => lista.filter((_, i) => i !== indice))} />
+            </div>
+          ))}
+          <Botao titulo="Adicionar passageiro" estilo="secundario" desabilitado={passageiros.length >= limitePassageiros} aoClicar={() => setPassageiros(lista => lista.length < limitePassageiros ? [...lista, { nome: '', cpf: '' }] : lista)} />
+        </fieldset>
         <label>
           Finalidade
           <input required maxLength={255} value={finalidade}
             placeholder="Ex.: Visita técnica"
             onChange={(evento) => setFinalidade(evento.target.value)} />
         </label>
-        <label>
-          Ocupantes, incluindo motorista
-          <input required type="number" min={1} max={veiculo?.capacidade || 1}
-            value={ocupantes} onChange={(evento) => setOcupantes(Number(evento.target.value))} />
-          <small>Capacidade do veículo: {veiculo?.capacidade || 0} pessoas.</small>
-        </label>
+
         <label>
           Observações
           <textarea rows={3} maxLength={255} value={descricao}
@@ -425,7 +480,7 @@ function ReservaVeiculoModal({
 
         <AlertBanner tipo="erro" mensagem={erro} />
 
-        <div className={styles.acoes}>
+        <div className={styles.acoes} data-guia="vei-acoes">
           <Botao titulo="Cancelar" estilo="secundario" aoClicar={() => controleModal.current?.fechar()} desabilitado={enviando} />
           <Botao tipo="submit" desabilitado={enviando || verificando}
             titulo={

@@ -15,12 +15,21 @@ STATUS_RESERVAS_ATIVAS = [
 ]
 
 
-def ocupacao_maxima(recurso, inicio=None, fim=None, excluir_reserva=None):
+def _ids_excluidos(excluir_reserva):
+    if excluir_reserva is None:
+        return []
+    if isinstance(excluir_reserva, (list, tuple, set, frozenset)):
+        return list(excluir_reserva)
+    return [excluir_reserva]
+
+
+def ocupacao_maxima(recurso, inicio=None, fim=None, excluir_reserva=None, adicionais=()):
     reservas = ReservaRecursoGeral.objects.filter(
         recurso_geral=recurso, status__in=STATUS_RESERVAS_ATIVAS
     )
-    if excluir_reserva is not None:
-        reservas = reservas.exclude(pk=excluir_reserva)
+    excluidos = _ids_excluidos(excluir_reserva)
+    if excluidos:
+        reservas = reservas.exclude(pk__in=excluidos)
     if inicio is not None and fim is not None:
         reservas = reservas.filter(
             Q(data__lt=fim.date()) |
@@ -44,6 +53,16 @@ def ocupacao_maxima(recurso, inicio=None, fim=None, excluir_reserva=None):
             continue
         eventos.append((retirada, reserva.quantidades))
         eventos.append((devolucao, -reserva.quantidades))
+
+    for retirada, devolucao, quantidade in adicionais:
+        if inicio is not None:
+            retirada = max(retirada, inicio)
+        if fim is not None:
+            devolucao = min(devolucao, fim)
+        if retirada >= devolucao:
+            continue
+        eventos.append((retirada, quantidade))
+        eventos.append((devolucao, -quantidade))
 
     em_uso = 0
     maior_ocupacao = 0
@@ -94,6 +113,26 @@ def validar_disponibilidade(dados, excluir_reserva=None):
 
 
     if quantidade > quantidade_disponivel(dados, excluir_reserva):
+        raise ValidationError({
+            "quantidades": "Não há quantidade suficiente disponível para esse recurso."
+        })
+
+
+def _intervalo(dados):
+    return (
+        datetime.combine(dados["data"], dados["horario_inicio"]),
+        datetime.combine(dados["data_devolucao_prevista"], dados["horario_fim"]),
+    )
+
+
+def validar_disponibilidade_conjunta(dados, aceitas, excluir_reservas=()):
+    recurso = dados["recurso_geral"]
+    inicio, fim = _intervalo(dados)
+    adicionais = [(*_intervalo(outra), outra["quantidades"]) for outra in aceitas
+                  if outra["recurso_geral"].pk == recurso.pk]
+    adicionais.append((inicio, fim, dados["quantidades"]))
+
+    if ocupacao_maxima(recurso, inicio, fim, list(excluir_reservas), adicionais) > recurso.quantidade_total:
         raise ValidationError({
             "quantidades": "Não há quantidade suficiente disponível para esse recurso."
         })

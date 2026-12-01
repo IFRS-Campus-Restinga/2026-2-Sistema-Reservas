@@ -19,6 +19,8 @@ import { TIPO_RECURSO_RESERVAVEL, TIPO_RECURSO_RESERVAVEL_LABEL } from '../../..
 import AlertBanner from '../../AlertBanner/AlertBanner';
 import styles from './GruposGerenciador.module.css';
 import SkeletonListaItens from '../../Skeleton/SkeletonListaItens';
+import { useGuiaAutomatico, useGuiaDaTela } from '../../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../../config/guias';
 
 const OPCOES_RECURSO = Object.entries(TIPO_RECURSO_RESERVAVEL_LABEL)
     .map(([valor, rotulo]) => ({ valor, rotulo }));
@@ -42,6 +44,13 @@ function GruposGerenciador({ apenasMeusGrupos = false }) {
 
     const { itens: gruposDaTela, carregando, erro, setErro, recarregar: carregarGrupos, paginacao } = useListaPaginada('/api/grupos/', { busca, tipo_membro: tipoAtivo, recurso: filtroRecurso, tipo_recurso: filtroTiposRecurso.join(','), meus: apenasMeusGrupos });
     const filtrandoRecursoGeral = filtroRecurso === TIPO_RECURSO_RESERVAVEL.RECURSO_GERAL;
+
+    // O guia é só da tela Meus Grupos (o mesmo componente aparece na aba Grupos do admin).
+    // Espera a lista carregar a primeira vez e não abre por cima do modal do grupo.
+    const [listaCarregada, setListaCarregada] = useState(false);
+    if (!carregando && !listaCarregada) setListaCarregada(true);
+    useGuiaDaTela(apenasMeusGrupos ? GUIA.GRUPOS : null);
+    useGuiaAutomatico(GUIA.GRUPOS, apenasMeusGrupos && listaCarregada && !modalAberto);
 
     function selecionarFiltroRecurso(recurso) {
         setFiltroRecurso(recurso);
@@ -152,12 +161,14 @@ function GruposGerenciador({ apenasMeusGrupos = false }) {
 
             <BarraFiltros
                 acoes={podeCriarGrupo && (
-                    <Botao
-                        titulo="Novo grupo"
-                        icone={Plus}
-                        estilo="primario"
-                        aoClicar={abrirCadastro}
-                    />
+                    <div className="d-grid" data-guia="grupos-novo">
+                        <Botao
+                            titulo="Novo grupo"
+                            icone={Plus}
+                            estilo="primario"
+                            aoClicar={abrirCadastro}
+                        />
+                    </div>
                 )}
             >
                 <CampoBusca
@@ -192,7 +203,7 @@ function GruposGerenciador({ apenasMeusGrupos = false }) {
             {carregando ? (
                 <SkeletonListaItens variante="grupo" espaco={16} quantidade={4} rotulo="Carregando grupos..." />
             ) : gruposDaTela.length === 0 ? (
-                <p className={styles.vazio}>
+                <p className={styles.vazio} data-guia="grupos-vazio">
                     {filtrando
                         ? 'Nenhum grupo encontrado para os filtros aplicados.'
                         : apenasMeusGrupos

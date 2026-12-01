@@ -40,8 +40,13 @@ export const useTimetableStore = create((set, get) => {
       }
     },
 
-    // Função para sincronizar a timetable via POST (restrito a Admin)
-    syncTimetable: async () => {
+    previewTimetable: async () => {
+      const response = await api.post('/timetable/previa/');
+      return response.data;
+    },
+
+    // A aplicação só chama após exibir a prévia e receber confirmação do master.
+    syncTimetable: async (confirmacaoPrevia) => {
       if (sincronizacao) return sincronizacao;
       ++versaoRequisicao;
       controleConsulta?.abort();
@@ -49,7 +54,7 @@ export const useTimetableStore = create((set, get) => {
       set({ isLoading: true, error: null });
       sincronizacao = (async () => {
         try {
-          const postResponse = await api.post('/timetable/');
+          const postResponse = await api.post('/timetable/', { confirmacao_previa: confirmacaoPrevia });
           set({ ultimaSincronizacao: postResponse.data.ultima_sincronizacao });
           const response = await api.get('/timetable/', { params: { incluir_metadados: 1 } });
           set({ timetableData: response.data.grade, ultimaSincronizacao: response.data.ultima_sincronizacao, isLoading: false });
@@ -66,3 +71,5 @@ export const useTimetableStore = create((set, get) => {
     },
   };
 });
+
+export { api as timetableApi };

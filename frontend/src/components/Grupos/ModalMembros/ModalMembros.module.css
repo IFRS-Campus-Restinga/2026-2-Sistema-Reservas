@@ -120,36 +120,6 @@
   font-size: 12px;
 }
 
-.celulaValidade {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.inputValidade {
-  padding: 6px 8px;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  background-color: #ffffff;
-  color: #374151;
-  font-size: 13px;
-}
-
-.inputValidade:focus {
-  outline: 2px solid var(--cor-marca);
-  outline-offset: 0;
-}
-
-.inputValidade:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.dicaValidade {
-  color: #9ca3af;
-  font-size: 12px;
-}
-
 .removerMembro {
   display: inline-flex;
   align-items: center;

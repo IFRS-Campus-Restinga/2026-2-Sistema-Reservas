@@ -38,6 +38,12 @@ export {
     atualizarEquipamentoArea,
     excluirEquipamentoArea,
 } from './equipamentosArea';
+export { definirAdministrador, removerAdministrador, removerUsuarioDosGrupos } from './usuarios';
+export {
+    criarSetor,
+    atualizarSetor,
+    excluirSetor,
+} from './setores';
 export {
     buscarAreas,
     buscarArea,
@@ -78,6 +84,7 @@ export {
 } from './reservasAreas';
 export {
   listarReservasVeiculos,
+  listarReservasVeiculosCalendario,
   criarReservaVeiculo,
   atualizarReservaVeiculo,
   cancelarReservaVeiculo,

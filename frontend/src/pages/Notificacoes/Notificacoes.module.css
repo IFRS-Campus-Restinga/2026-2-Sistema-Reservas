@@ -29,6 +29,15 @@
   font-size: 12px;
 }
 
+.acoesCabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+/* Também usado no link "Configurar". */
 .marcarTodas {
   display: inline-flex;
   align-items: center;
@@ -39,10 +48,12 @@
   color: #009a44;
   font-size: 12px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .marcarTodas:hover {
+  color: #009a44;
   text-decoration: underline;
 }
 

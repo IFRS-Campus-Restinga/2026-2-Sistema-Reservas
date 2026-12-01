@@ -1,4 +1,8 @@
+"""Views de consulta, edição e cancelamento de séries de reservas recorrentes."""
+
+from api.services.fluxo_veiculo_service import escrita_fluxo_veiculo
 from django.db import transaction
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -8,7 +12,10 @@ from rest_framework.views import APIView
 from api.enumerations.auditoria_enumerations import AcaoAuditoria
 from api.enumerations.status_reserva import StatusReserva
 from api.models.recorrencia_model import Recorrencia
-from api.permissions.reserva_permissions import PodeGerenciarReserva
+from api.permissions.reserva_permissions import (
+    PodeGerenciarReserva,
+    validar_autorizacao_cancelamento,
+)
 from api.services.auditoria import foto, foto_agrupada, registrar_auditoria
 from api.services.notificacao_service import (
     criar_notificacao_alteracao_por_terceiro,
@@ -63,7 +70,13 @@ class RecorrenciaReservaDetailView(BuscarObjetoComPermissaoMixin, APIView):
     def patch(self, request, pk):
         modalidade = self.modalidade
 
-        with transaction.atomic():
+        if modalidade == RECORRENCIA_AREA:
+            contexto = escrita_reservas_area()
+        elif modalidade == RECORRENCIA_VEICULO:
+            contexto = escrita_fluxo_veiculo()
+        else:
+            contexto = transaction.atomic()
+        with contexto:
             recorrencia = get_object_or_404(
                 Recorrencia.objects.select_for_update(),
                 pk=pk,
@@ -87,6 +100,7 @@ class RecorrenciaReservaDetailView(BuscarObjetoComPermissaoMixin, APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
+                validar_autorizacao_cancelamento(request.user, recorrencia)
                 canceladas = cancelar_recorrencia(modalidade, recorrencia, request.user)
                 registrar_auditoria_recorrencia(
                     request.user, AcaoAuditoria.CANCELAR, recorrencia, canceladas, modalidade.entidade_auditoria

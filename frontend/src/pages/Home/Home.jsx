@@ -14,6 +14,8 @@ import { Bloco, Linha } from "../../components/Skeleton/Bloco";
 import { dataParaISO, formatarDataCurta, somarDias } from "../../utils/data";
 import { PAPEL_USUARIO_LABEL } from "../../utils/usuario";
 import { buscarDataAtual } from "../../services";
+import { useGuiaAutomatico, useGuiaDaTela } from "../../hooks/useGuiaAutomatico";
+import { GUIA } from "../../config/guias";
 
 
 const MODALIDADES = {
@@ -61,6 +63,9 @@ function Home() {
   const [erro, setErro] = useState("");
 
   const [resumo, setResumo] = useState({ proximas: [], recentes: [], dias: [] });
+  useGuiaDaTela(GUIA.HOME);
+  useGuiaAutomatico(GUIA.HOME);
+
   useEffect(() => {
     const controle = new AbortController();
     Promise.all([buscarDataAtual(), consultarPagina('/api/reservas/resumo/', {}, controle.signal)])
@@ -117,7 +122,7 @@ function Home() {
       {carregando && <span role="status" className="visually-hidden">Carregando suas reservas...</span>}
 
       <div className={styles.grade} aria-busy={carregando}>
-        <section className={styles.painelReservas}>
+        <section className={styles.painelReservas} data-guia="home-proximas">
           <div className={styles.cabecalhoPainel}>
             <h3 className={styles.tituloPainel}>Minhas próximas reservas</h3>
             <button
@@ -156,7 +161,7 @@ function Home() {
         </section>
 
         <aside className={styles.painelLateral}>
-          <div className={styles.cartaoCalendario}>
+          <div className={styles.cartaoCalendario} data-guia="home-semana">
             <h3 className={styles.tituloSecundario}>Esta semana</h3>
             {carregando && (
               <SkeletonBase classeVisual={styles.semana}>

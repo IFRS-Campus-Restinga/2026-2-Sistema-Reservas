@@ -21,6 +21,9 @@ import {
 } from '../../utils/recorrencia';
 import AlertBanner from '../AlertBanner/AlertBanner';
 import { mensagemDeErro } from '../../utils/erros';
+import BotaoGuia from '../Guia/BotaoGuia';
+import { useGuiaAutomatico } from '../../hooks/useGuiaAutomatico';
+import { GUIA } from '../../config/guias';
 import styles from './ReservaRecursoGeralModal.module.css';
 
 const HORARIOS = Array.from({ length: 29 }, (_, indice) => {
@@ -40,6 +43,8 @@ function ReservaRecursoGeralModal({
   aoReservar,
 }) {
   const controleModal = useRef(null);
+  // Abre o guia sozinho só em reserva nova; na edição o usuário já conhece o formulário.
+  useGuiaAutomatico(GUIA.RESERVA_RECURSO_GERAL, aberto && !reservaEdicao);
   const [tipoId, setTipoId] = useState('');
   const [recursoId, setRecursoId] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -318,6 +323,8 @@ function ReservaRecursoGeralModal({
         className={styles.formulario}
         onSubmit={enviar}
       >
+        <BotaoGuia guia={GUIA.RESERVA_RECURSO_GERAL} rotulo="Como reservar?" comTexto />
+
         <div className={styles.aviso}>
           <CheckCircle2 size={16} />
           A reserva será validada ao salvar.
@@ -334,13 +341,13 @@ function ReservaRecursoGeralModal({
           />
         </label>
 
-        <label>Tipo de recurso
+        <label data-guia="rg-tipo">Tipo de recurso
           <SelectRemoto url="/api/tipos-recurso/" ativo={aberto}
             filtros={{ page_size: 100 }} mostrarBusca={false}
             required ariaLabel="Tipo de recurso" valor={tipoId} aoAlterar={selecionarTipo} />
         </label>
 
-        <label>
+        <label data-guia="rg-item">
           Item específico
           <SelectRemoto url="/api/recursos-gerais/" ativo={aberto}
             filtros={{ tipo_recurso: tipoId, disponiveis: true, page_size: 100 }} mostrarBusca={false}
@@ -354,7 +361,7 @@ function ReservaRecursoGeralModal({
           </small>
         )}
 
-        <div className={styles.campo}>
+        <div className={styles.campo} data-guia="rg-calendario">
           <span>Escolha um dia disponível</span>
 
           <CalendarioReserva
@@ -368,7 +375,7 @@ function ReservaRecursoGeralModal({
           />
         </div>
 
-        <div className={styles.horarios}>
+        <div className={styles.horarios} data-guia="rg-horarios">
           <label>
             Horário de retirada
             <select
@@ -400,7 +407,7 @@ function ReservaRecursoGeralModal({
           </label>
         </div>
 
-        <label>
+        <label data-guia="rg-quantidade">
           Quantidade
           <input
             type="number"
@@ -427,7 +434,7 @@ function ReservaRecursoGeralModal({
         </label>
 
         {prazoLongo && (
-          <label>
+          <label data-guia="rg-devolucao">
             Data de devolução prevista *
             <input
               type="date"
@@ -440,7 +447,7 @@ function ReservaRecursoGeralModal({
         )}
 
         {!reservaEdicao && recurso && !prazoLongo && (
-          <div className={styles.recorrencia}>
+          <div className={styles.recorrencia} data-guia="rg-recorrencia">
             <CamposRecorrencia
               ativa={recorrente}
               aoAlternar={setRecorrente}
@@ -469,7 +476,7 @@ function ReservaRecursoGeralModal({
         </label>
 
         {recurso?.tem_termo_de_responsabilidade && (
-          <p className={styles.termo}>
+          <p className={styles.termo} data-guia="rg-termo">
             Este recurso exige termo de responsabilidade.
             {recorrenciaAtiva && ' Cada reserva da série exigirá o envio do termo.'}
           </p>
@@ -477,7 +484,7 @@ function ReservaRecursoGeralModal({
 
         <AlertBanner tipo="erro" mensagem={erro} />
 
-        <div className={styles.acoes}>
+        <div className={styles.acoes} data-guia="rg-acoes">
           <Botao
             titulo="Cancelar"
             estilo="secundario"

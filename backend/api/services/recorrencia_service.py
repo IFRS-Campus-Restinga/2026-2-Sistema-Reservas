@@ -1,3 +1,5 @@
+"""Serviço de criação, edição e cancelamento de reservas recorrentes."""
+
 import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -7,7 +9,6 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from api.enumerations import StatusRecurso, StatusReserva, TipoRecorrencia
 from api.enumerations.auditoria_enumerations import EntidadeAuditoria
-from api.enumerations.tipo_recurso_reservavel import TipoRecursoReservavel
 from api.models.area_model import Area
 from api.models.recorrencia_model import Recorrencia
 from api.models.recurso_geral_model import RecursoGeral
@@ -16,7 +17,6 @@ from api.models.reserva_recurso_geral_model import ReservaRecursoGeral
 from api.models.reserva_veiculo_model import ReservaVeiculo
 from api.models.veiculo_model import Veiculo
 from api.permissions.regras_comuns import usuario_e_admin
-from api.permissions.reserva_permissions import validar_autorizacao_gerenciamento_grupo
 from api.serializers.recorrencia_serializer import RecorrenciaSerializer
 from api.serializers.reserva_area_serializer import ReservaAreaSerializer
 from api.serializers.reserva_recurso_geral_serializer import ReservaRecursoGeralSerializer
@@ -59,21 +59,13 @@ class ModalidadeRecorrencia:
     apos_edicao: Callable = lambda reserva, dados: None
     campos_criacao: dict = field(default_factory=dict)
     margem_entre_ocorrencias: timedelta | None = None
+    validar_conjunto: Callable | None = None
     status_alteraveis: tuple = (StatusReserva.PENDENTE, StatusReserva.CONFIRMADA)
 
 
 def _validar_ocorrencia_area(ator, dados, reserva=None, excluir_ids=()):
     dono = reserva.usuario if reserva is not None else ator
     validar_autorizacao(dono, dados)
-    if reserva is not None:
-        validar_autorizacao_gerenciamento_grupo(
-            ator,
-            dono,
-            TipoRecursoReservavel.AREA,
-            None,
-            dados["data"],
-            dados["data"],
-        )
     validar_disponibilidade_area(dados, excluir_reserva=reserva.pk if reserva is not None else None)
 
 
@@ -129,6 +121,7 @@ RECORRENCIA_VEICULO = ModalidadeRecorrencia(
     validar_ocorrencia=_validar_ocorrencia_veiculo,
     antecedencia=lambda usuario: timedelta(0) if usuario_e_admin(usuario) else PRAZO_GERENCIAMENTO,
     apos_edicao=invalidar_termo_apos_edicao,
+    status_alteraveis=(StatusReserva.AGUARDANDO_CHEFIA, StatusReserva.PENDENTE, StatusReserva.CONFIRMADA),
     margem_entre_ocorrencias=MARGEM_ENTRE_RESERVAS,
 )
 
@@ -141,18 +134,15 @@ def _validar_previa_recurso_geral(dados):
 def _validar_ocorrencia_recurso_geral(ator, dados, reserva=None, excluir_ids=()):
     dono = reserva.usuario if reserva is not None else ator
     validador_recurso.validar_autorizacao(dono, dados)
+    ignoradas = set(excluir_ids)
     if reserva is not None:
-        validar_autorizacao_gerenciamento_grupo(
-            ator,
-            dono,
-            TipoRecursoReservavel.RECURSO_GERAL,
-            dados["recurso_geral"].tipo_recurso_id,
-            dados["data"],
-            dados.get("data_devolucao_prevista") or dados["data"],
-        )
-    validador_recurso.validar_disponibilidade(
-        dados, excluir_reserva=reserva.pk if reserva is not None else None
-    )
+        ignoradas.add(reserva.pk)
+    validador_recurso.validar_disponibilidade(dados, excluir_reserva=ignoradas)
+
+
+def _validar_conjunto_recurso_geral(dados, aceitas, excluir_ids):
+    validador_recurso.validar_disponibilidade_conjunta(dados, aceitas, excluir_ids)
+
 
 RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     modelo=ReservaRecursoGeral,
@@ -173,6 +163,7 @@ RECORRENCIA_RECURSO_GERAL = ModalidadeRecorrencia(
     apos_edicao=invalidar_termo_apos_edicao,
     campos_criacao={"status": StatusReserva.CONFIRMADA},
     status_alteraveis=(StatusReserva.PENDENTE, StatusReserva.CONFIRMADA, StatusReserva.AGUARDANDO_TERMO),
+    validar_conjunto=_validar_conjunto_recurso_geral,
 )
 
 
@@ -304,10 +295,14 @@ def _mensagem_erro(erro):
 
 def _conflitos_ocorrencias(modalidade, ator, ocorrencias, excluir_ids=()):
     conflitos = []
+    aceitas = []
 
     for dados, reserva in ocorrencias:
         try:
             modalidade.validar_ocorrencia(ator, dados, reserva, excluir_ids)
+            if modalidade.validar_conjunto is not None:
+                modalidade.validar_conjunto(dados, aceitas, excluir_ids)
+            aceitas.append(dados)
         except (PermissionDenied, ValidationError) as erro:
             conflitos.append((dados["data"], _mensagem_erro(erro)))
 
@@ -415,7 +410,7 @@ def editar_recorrencia(modalidade, recorrencia, ator, dados_edicao):
 
     _validar_intervalo_entre_ocorrencias(modalidade, [dados for dados, _ in ocorrencias])
 
-    # As ocorrências editadas são validadas com os novos horários, sem conflitar entre si
+    # as ocorrências editadas são validadas com os novos horários, sem conflitar entre si
     excluir_ids = [reserva.pk for reserva in reservas]
     conflitos = _conflitos_ocorrencias(modalidade, ator, ocorrencias, excluir_ids)
 
@@ -426,7 +421,10 @@ def editar_recorrencia(modalidade, recorrencia, ator, dados_edicao):
 
     for serializer in serializers:
         antes = foto(serializer.instance)
-        modalidade.apos_edicao(serializer.instance, serializer.validated_data)
+        if modalidade == RECORRENCIA_VEICULO:
+            invalidar_termo_apos_edicao(serializer.instance, serializer.validated_data, ator)
+        else:
+            modalidade.apos_edicao(serializer.instance, serializer.validated_data)
         serializer.save()
         alteradas.append((serializer.instance, antes))
 

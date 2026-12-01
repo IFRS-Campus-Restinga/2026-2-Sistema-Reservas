@@ -1,6 +1,8 @@
+from contextlib import ExitStack
+from api.services.fluxo_veiculo_service import escrita_reserva
 from .view_helpers import listar
 from api.permissions.regras_comuns import SomenteAdmin
-from django.db import transaction
+from api.services.timetable.controle_service import escrita_reservas_area
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -18,6 +20,7 @@ from api.services.auditoria import foto, registrar_auditoria
 from api.services.termo_service import analisar_termo
 from api.services.notificacao_service import criar_notificacao_cancelamento, criar_notificacao_confirmacao
 from api.services.termo_service import reserva_exige_termo
+from api.services.setor_reserva_service import filtrar_pelo_setor_do_admin
 
 def _entidade_reserva(reserva):
     if getattr(reserva, "reservaarea", None) is not None:
@@ -33,7 +36,7 @@ class ReservasPendentesListView(APIView):
 
     def get(self, request):
         reservas = (
-            Reserva.objects
+            filtrar_pelo_setor_do_admin(Reserva.objects.all(), request.user)
             .filter(status=StatusReserva.PENDENTE)
             .select_related(
                 "usuario",
@@ -51,7 +54,9 @@ class ConfirmarReservaView(APIView):
     permission_classes = [PodeConfirmarReserva]
 
     def post(self, request, pk):
-        with transaction.atomic():
+        with ExitStack() as contexto:
+            contexto.enter_context(escrita_reservas_area())
+            contexto.enter_context(escrita_reserva(pk))
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -81,12 +86,17 @@ class ConfirmarReservaView(APIView):
                     )
                 })
 
+            if getattr(reserva, 'reservaveiculo', None) is not None:
+                from api.services.fluxo_veiculo_service import exigir_infra
+                exigir_infra(request.user)
             entidade = _entidade_reserva(reserva)
             if entidade is None:
                 raise ValidationError({
                     "detail": "Não foi possível identificar o tipo desta reserva."
                 })
 
+            if reserva_veiculo is not None and reserva_veiculo.fluxo_chefia:
+                raise ValidationError('Autorize a reserva pela análise do documento da chefia em Solicitações.')
             antes = foto(reserva)
             devolucao = None
             if entidade == EntidadeAuditoria.RESERVA_VEICULO:
@@ -134,7 +144,9 @@ class CancelarReservaAdminView(APIView):
                 "motivo": "O motivo do cancelamento deve ter no máximo 500 caracteres."
             })
 
-        with transaction.atomic():
+        with ExitStack() as contexto:
+            contexto.enter_context(escrita_reservas_area())
+            contexto.enter_context(escrita_reserva(pk))
             reserva = get_object_or_404(
                 Reserva.objects.select_for_update().select_related(
                     "usuario",
@@ -145,7 +157,12 @@ class CancelarReservaAdminView(APIView):
                 pk=pk,
             )
 
+            area = getattr(reserva, 'reservaarea', None)
+            if area and area.celula_timetable_id is not None:
+                raise ValidationError({'detail': 'Aulas do timetable são gerenciadas exclusivamente pela sincronização com o EduPage.'})
+
             status_cancelaveis = {
+                StatusReserva.AGUARDANDO_CHEFIA,
                 StatusReserva.PENDENTE,
                 StatusReserva.CONFIRMADA,
                 StatusReserva.AGUARDANDO_TERMO,
@@ -157,6 +174,9 @@ class CancelarReservaAdminView(APIView):
                     "status": "Esta reserva não pode mais ser cancelada."
                 })
 
+            if getattr(reserva, 'reservaveiculo', None) is not None:
+                from api.services.fluxo_veiculo_service import exigir_infra
+                exigir_infra(request.user)
             entidade = _entidade_reserva(reserva)
 
             if entidade is None:
