@@ -120,9 +120,11 @@ function VeiculoDetalhe() {
                   <div className={styles.itemAgenda} key={reserva.id}>
                     <span className={styles.barra} />
                     <div>
-                      <strong className="small d-block">{reserva.nome}</strong>
-                      <span className="text-muted d-block">{formatarIntervalo(reserva)} · {reserva.usuario_nome}</span>
-                      <span className="text-muted d-block">Destino: {reserva.destino}</span>
+                      <strong className="small d-block">{reserva.nome || 'Veículo reservado'}</strong>
+                      <span className="text-muted d-block">
+                        {[formatarIntervalo(reserva), reserva.usuario_nome].filter(Boolean).join(' · ')}
+                      </span>
+                      {reserva.destino && <span className="text-muted d-block">Destino: {reserva.destino}</span>}
                     </div>
                   </div>
                 ))}
