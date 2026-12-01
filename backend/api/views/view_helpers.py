@@ -56,7 +56,6 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
             continue
         chave = ('serie', reserva.recorrencia_id) if reserva.recorrencia_id else ('reserva', reserva.pk)
         grupos.setdefault(chave, []).append(reserva)
-    total_reservas = sum(len(grupo) for grupo in grupos.values())
     paginator = PaginacaoPadrao()
     pagina = paginator.paginate_queryset(list(grupos.values()), request)
     ids_series = {
@@ -96,7 +95,6 @@ def listar_agrupado_por_recorrencia(request, reservas, serializer_class):
                          ocorrencias=serializer_class(grupo, many=True).data)
         resultados.append(dados)
     resposta = paginator.get_paginated_response(resultados)
-    resposta.data['total_reservas'] = total_reservas
     return resposta
 
 
