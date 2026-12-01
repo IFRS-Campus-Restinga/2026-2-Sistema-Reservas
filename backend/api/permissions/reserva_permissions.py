@@ -7,6 +7,7 @@ from api.models.autorizacao_grupo_model import AutorizacaoGrupo
 from api.models.membro_grupo_model import MembroGrupo
 from api.models.recorrencia_model import Recorrencia
 from .regras_comuns import UsuarioAutenticado, usuario_e_admin
+from .regras_reserva import pode_reservar
 
 
 class PodeConfirmarReserva(UsuarioAutenticado):
@@ -152,6 +153,13 @@ class PodeCancelarReserva(UsuarioAutenticado):
 
     def tem_permissao(self, request, view):
         return usuario_e_admin(request.user)
+
+class PodeConsultarReservasVeiculo(UsuarioAutenticado):
+    message = "Você não tem autorização para reservar veículos."
+
+    def tem_permissao(self, request, view):
+        return pode_reservar(request.user, TipoRecursoReservavel.VEICULO)
+
 
 class PodeGerenciarReserva(UsuarioAutenticado):
     message = "Apenas o responsável pela reserva, o criador do grupo autorizador ou um administrador pode realizar esta ação."

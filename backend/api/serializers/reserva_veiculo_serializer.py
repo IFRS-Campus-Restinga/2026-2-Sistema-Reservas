@@ -34,3 +34,14 @@ class ReservaVeiculoSerializer(serializers.ModelSerializer):
             validar_recorrencia(dados.get('data', getattr(self.instance, 'data', None)), recorrencia)
 
         return dados
+
+
+class OcupacaoReservaVeiculoSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ReservaVeiculo
+        fields = [
+            'id', 'status', 'veiculo', 'data', 'horario_inicio',
+            'data_devolucao_prevista', 'horario_fim',
+        ]
+        read_only_fields = fields
