@@ -1,5 +1,7 @@
 import requests
 
+from .configuracao_service import obter_configuracao_grade
+
 class EdupageService:
     """
     Serviço responsável por realizar as requisições HTTP ao EduPage,
@@ -45,8 +47,9 @@ class EdupageService:
         # 2. Faz o POST para extrair os dados
         url_dados = f"{self.base_url}/timetable/server/regulartt.js?__func=regularttGetData"
         
+        configuracao = obter_configuracao_grade()
         payload = {
-            "__args": [None, "65"], 
+            "__args": [None, configuracao.grade_id],
             "__gsh": "00000000"
         }
 
