@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 from django.utils import timezone
-from api.permissions.regras_comuns import usuario_e_admin
 from api.enumerations.status_termo import StatusTermo
 from api.enumerations.tipo_notificacao import TipoNotificacao
 from api.enumerations.tipo_termo import TipoTermo
