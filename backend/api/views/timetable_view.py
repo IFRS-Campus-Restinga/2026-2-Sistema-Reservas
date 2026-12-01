@@ -27,7 +27,9 @@ class TimetableView(APIView):
 
     def get(self, request):
         # 1. Busca todas as células cadastradas no banco
-        celulas = CelulaTimetable.objects.select_related('area', 'horario').all()
+        celulas = CelulaTimetable.objects.filter(
+            periodo_letivo__ativo=True,
+        ).select_related('area', 'horario').all()
         
         # 2. Agrupa por Sala -> Dia
         dados_organizados = {}

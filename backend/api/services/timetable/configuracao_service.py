@@ -23,9 +23,9 @@ def obter_configuracao_grade(exigir_periodo_vigente=True):
     data_inicio = getattr(settings, 'TIMETABLE_PERIODO_INICIO', None)
     data_fim = getattr(settings, 'TIMETABLE_PERIODO_FIM', None)
 
-    if not grade_id or not periodo_nome or not data_inicio or not data_fim:
+    if not grade_id or not grade_id.isdigit() or not periodo_nome or not data_inicio or not data_fim:
         raise ConfiguracaoTimetableInvalida(
-            'Configure o ID da grade e o nome, início e fim do período letivo antes de sincronizar.'
+            'Configure um ID numérico de grade e o nome, início e fim do período letivo antes de sincronizar.'
         )
     if data_fim < data_inicio:
         raise ConfiguracaoTimetableInvalida('O fim do período letivo não pode ser anterior ao início.')

@@ -21,6 +21,17 @@ class CelulasService:
                 'ativo': True,
             },
         )
+        # Um nome novo no .env não pode deixar a grade anterior ativa no
+        # mesmo intervalo: isso duplicaria a visualização e os bloqueios.
+        periodos_antigos = PeriodoLetivo.objects.filter(
+            data_inicio__lte=configuracao.data_fim,
+            data_fim__gte=configuracao.data_inicio,
+        ).exclude(pk=periodo.pk)
+        ids_antigos = list(periodos_antigos.values_list('pk', flat=True))
+        if ids_antigos:
+            from .reservas_timetable_service import ReservasTimetableService
+            ReservasTimetableService.limpar_reservas_timetable(ids_antigos)
+            CelulaTimetable.objects.filter(periodo_letivo_id__in=ids_antigos).delete()
         return periodo
 
     def traduzir_dias(self, days):
