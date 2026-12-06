@@ -25,6 +25,14 @@ function agruparPorCategoria(preferencias) {
   return grupos;
 }
 
+// Explica por que um interruptor não pode ser desligado.
+function textoObrigatoria(item) {
+  if (item.obrigatoria && item.email_obrigatorio) return 'Obrigatória no sistema e por e-mail: envolve a sua reserva.';
+  if (item.obrigatoria) return 'Obrigatória no sistema: envolve prazos da sua reserva.';
+  if (item.email_obrigatorio) return 'E-mail obrigatório: envolve a sua reserva.';
+  return '';
+}
+
 function mudou(original, atual) {
   return original.no_sistema !== atual.no_sistema || original.por_email !== atual.por_email;
 }
@@ -99,7 +107,7 @@ function ConfiguracoesNotificacao() {
 
         {!carregando && !envioEmailDisponivel && (
           <p className={styles.avisoEmail}>
-            O envio por e-mail ainda não está disponível. Por enquanto, os avisos chegam só aqui no sistema.
+            O envio por e-mail está desativado no momento. Por enquanto, os avisos chegam só aqui no sistema.
           </p>
         )}
 
@@ -122,8 +130,8 @@ function ConfiguracoesNotificacao() {
                   <div className={styles.texto}>
                     <strong>{item.rotulo}</strong>
                     <span>{item.descricao}</span>
-                    {item.obrigatoria && (
-                      <span className={styles.obrigatoria}>Obrigatória: envolve prazos da sua reserva.</span>
+                    {textoObrigatoria(item) && (
+                      <span className={styles.obrigatoria}>{textoObrigatoria(item)}</span>
                     )}
                   </div>
                   <Form.Check
@@ -142,8 +150,8 @@ function ConfiguracoesNotificacao() {
                     checked={item.por_email}
                     onChange={(evento) => alternar(item.tipo, 'por_email', evento.target.checked)}
                     aria-label={`${item.rotulo}: receber por e-mail`}
-                    title={envioEmailDisponivel ? undefined : 'Em breve'}
-                    disabled={salvando || !envioEmailDisponivel}
+                    title={envioEmailDisponivel ? undefined : 'Envio de e-mail desativado'}
+                    disabled={salvando || !envioEmailDisponivel || item.email_obrigatorio}
                   />
                 </div>
               ))}
