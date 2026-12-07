@@ -154,6 +154,22 @@ HUB_SYSTEM_API_KEY = env("HUB_SYSTEM_API_KEY", default="")
 
 MODO_DEMONSTRACAO = env.bool("MODO_DEMONSTRACAO", default=False)
 
+# E-mail das notificações. Por padrão o e-mail só aparece no terminal (modo de teste);
+# para enviar de verdade, configure o SMTP no .env (veja o .env.example).
+EMAIL_NOTIFICACOES_ATIVO = env.bool("EMAIL_NOTIFICACOES_ATIVO", default=True)
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="smtp.gmail.com")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=EMAIL_HOST_USER or "reservas@localhost")
+# Trava de teste: se preenchido, TODOS os e-mails vão para este endereço (e não para os usuários).
+EMAIL_REDIRECIONAR_PARA = env("EMAIL_REDIRECIONAR_PARA", default="")
+# Endereço do sistema usado no link "Abrir no sistema" do e-mail.
+SISTEMA_URL = env("SISTEMA_URL", default="http://localhost:5173")
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'hub_integrations.authentication.HubJWTAuthentication',
