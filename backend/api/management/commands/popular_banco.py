@@ -1,6 +1,7 @@
 import uuid
 from datetime import time, timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -939,6 +940,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # Dados de exemplo não disparam e-mail de notificação para ninguém.
+        settings.EMAIL_NOTIFICACOES_ATIVO = False
         for nome, popular in POPULADORES:
             quantidade = popular()
             self.stdout.write(self.style.SUCCESS(

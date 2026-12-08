@@ -9,7 +9,7 @@ class PreferenciaNotificacao(BaseModel):
     """
     Escolha do usuário para um tipo de notificação.
     Só existe linha para o que o usuário já configurou; sem linha vale o padrão
-    (recebe no sistema, não recebe por e-mail).
+    (recebe no sistema e por e-mail).
     """
 
     usuario = models.ForeignKey(
@@ -24,8 +24,7 @@ class PreferenciaNotificacao(BaseModel):
         verbose_name="Tipo",
     )
     no_sistema = models.BooleanField(default=True, verbose_name="Receber no sistema")
-    # O envio por e-mail ainda não existe: por enquanto a escolha só fica salva.
-    por_email = models.BooleanField(default=False, verbose_name="Receber por e-mail")
+    por_email = models.BooleanField(default=True, verbose_name="Receber por e-mail")
     atualizada_em = models.DateTimeField(auto_now=True, verbose_name="Atualizada em")
 
     class Meta:

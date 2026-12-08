@@ -45,3 +45,40 @@ npm run build
 Isso gera os arquivos finais em `backend/frontend/` (não em `frontend/dist/`, é uma pasta de saída customizada — ver `vite.config.js`). Com o backend rodando, acesse `http://localhost:8001/` direto: o Django serve o `index.html` buildado.
 
 Use esse modo pra validar que tudo funciona numa origem só, do jeito que vai rodar em produção, não pra codar no dia a dia (precisaria rodar `npm run build` de novo a cada mudança).
+
+## Sincronização automática do timetable
+
+A sincronização roda diariamente às **6h, no horário de Brasília**. Para mudar a hora, altere `HORARIO_SINCRONIZACAO` em `backend/api/services/timetable/controle_service.py`. Configure a grade e o período em `backend/.env` e ative a rotina em **Administração → Timetable**.
+
+### Desenvolvimento local
+
+Em um segundo terminal, a partir da raiz do projeto e com o mesmo ambiente Python do backend, execute:
+
+```powershell
+cd backend
+python manage.py agendar_timetable
+```
+
+Deixe o terminal aberto. O comando verifica a agenda a cada 30 segundos.
+
+### Agendamento fora do desenvolvimento
+
+Em produção, agende `python manage.py agendar_timetable --uma-vez` a cada minuto, usando o ambiente Python e o banco do backend.
+
+#### Linux e macOS com crontab
+
+No servidor, use `crontab -e` na conta que executará a tarefa e adicione uma entrada como esta, substituindo os caminhos pelos do deploy:
+
+```cron
+* * * * * cd /caminho/do/projeto/backend && /caminho/da/venv/bin/python manage.py agendar_timetable --uma-vez
+```
+
+No macOS, também é possível usar `launchd`.
+
+#### Windows com o Agendador de Tarefas
+
+Configure uma tarefa para repetir a cada minuto e executar `manage.py agendar_timetable --uma-vez` com o Python do ambiente virtual e a pasta `backend` como diretório de trabalho.
+
+#### Contêineres e plataformas de hospedagem
+
+Agende o comando acima a cada minuto ou mantenha `python manage.py agendar_timetable` como serviço em segundo plano. O processo precisa acessar o banco do backend.
